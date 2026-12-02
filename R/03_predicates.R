@@ -161,21 +161,50 @@ is_eml_expr <- function(x) {
     "Unary `-` is accepted only on a numeric literal such as `-1`; ",
     "on anything else it is base-R negation, not an EML node."
   )
-  # Splice the operand into a copy-pasteable fix only when the operand is
-  # itself valid EML; otherwise the suggested fix would be rejected too.
-  if (is_eml_expr(operand)) {
-    return(sprintf(
-      "%s Write the negation as tree_minus(quote(%s)).",
-      message_text, .deparse_short(operand)
-    ))
+  fix_text <- .tree_minus_fix(operand)
+  if (!is.null(fix_text)) {
+    return(sprintf("%s Write the negation as %s.", message_text, fix_text))
   }
   paste(message_text, "Build negation inside the grammar with tree_minus().")
+}
+
+# A copy-pasteable `tree_minus(quote(<operand>))`, or NULL when none can
+# be offered: the operand is not valid EML (the fix would be rejected
+# too), its deparse does not fit one short line (truncating it would
+# break the code), or the text does not parse back to a valid tree.
+.tree_minus_fix <- function(operand) {
+  if (!is_eml_expr(operand)) {
+    return(NULL)
+  }
+  operand_text <- .deparse_for_hint(operand)
+  if (is.null(operand_text)) {
+    return(NULL)
+  }
+  fix_text <- sprintf("tree_minus(quote(%s))", operand_text)
+  parsed_fix <- tryCatch(str2lang(fix_text), error = function(e) NULL)
+  if (is.null(parsed_fix) || !is_eml_expr(parsed_fix[[2L]][[2L]])) {
+    return(NULL)
+  }
+  fix_text
+}
+
+# Deparse `x` as R code to splice into a suggested fix, or NULL when the
+# whole of it does not fit on one line of `max_chars`. Never truncates:
+# a cut-off fragment of code is worse than no fix. backtick = TRUE keeps
+# non-syntactic names (`my var`) parseable; deparse() drops the
+# backticks on a bare symbol otherwise.
+.deparse_for_hint <- function(x, max_chars = 60L) {
+  text_lines <- deparse(x, width.cutoff = 60L, nlines = 2L, backtick = TRUE)
+  if (length(text_lines) != 1L || nchar(text_lines) > max_chars) {
+    return(NULL)
+  }
+  text_lines
 }
 
 # One-line deparse for messages. nlines bounds the work, so a stray
 # function or data frame passed as `expr` cannot flood the error.
 .deparse_short <- function(x, max_chars = 60L) {
-  text_lines <- deparse(x, width.cutoff = 60L, nlines = 2L)
+  text_lines <- deparse(x, width.cutoff = 60L, nlines = 2L, backtick = TRUE)
   text <- text_lines[[1L]]
   if (length(text_lines) > 1L || nchar(text) > max_chars) {
     text <- paste0(substr(text, 1L, max_chars), " ...")

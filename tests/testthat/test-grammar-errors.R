@@ -84,6 +84,50 @@ test_that("unary minus on a non-literal names the node and a working fix", {
   )
 })
 
+test_that("every spliced tree_minus fix parses back to a valid tree", {
+  # Operands whose fix fits on one line: the text must parse, and the
+  # result must be valid EML that negates the operand where
+  # tree_minus() is exact (here, small real values).
+  spliced_operands <- list(
+    quote(x),
+    as.name("my var"), # non-syntactic: needs backticks to parse
+    quote(eml(1, x)),
+    tree_ln("x")
+  )
+  for (operand in spliced_operands) {
+    fix_text <- .tree_minus_fix(operand)
+    label <- paste(deparse(operand, backtick = TRUE), collapse = "")
+    expect_type(fix_text, "character")
+    fixed_tree <- eval(str2lang(fix_text))
+    expect_true(is_eml_expr(fixed_tree), info = label)
+    bindings <- stats::setNames(list(0.7), all.vars(operand))
+    expect_equal(
+      eml_eval(fixed_tree, bindings),
+      -eml_eval(operand, bindings),
+      tolerance = 1e-12, info = label
+    )
+  }
+  # No fix when it would be rejected (invalid operand) or when the
+  # operand is too long to splice without truncating the code.
+  expect_null(.tree_minus_fix(quote(x + 1)))
+  expect_null(.tree_minus_fix(tree_sin("x")))
+})
+
+test_that("a non-syntactic or long operand still gets a usable message", {
+  backtick_message <- grammar_error_message(eml_eval(call(
+    "eml", call("-", as.name("my var")), 1
+  )))
+  expect_match(backtick_message, "tree_minus(quote(`my var`))", fixed = TRUE)
+
+  long_message <- grammar_error_message(eml_eval(call(
+    "eml", call("-", tree_sin("x")), 1
+  )))
+  expect_match(long_message, "with tree_minus().", fixed = TRUE)
+  expect_false(grepl("tree_minus(quote(", long_message, fixed = TRUE))
+  # The display line is truncated, and marked as such.
+  expect_match(offending_line(long_message), " ...$")
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

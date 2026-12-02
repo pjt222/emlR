@@ -330,7 +330,10 @@ Plus:
 - **Accepted set:** every entry of a valid table passes `is_eml_expr()`.
   Every entry of an invalid table fails it and still yields a node from
   the walker, including an offending `NULL`. `is_eml_expr()` is defined
-  by that same walker, so there is no second encoding to pin.
+  by that same walker, so there is no second encoding to pin. The
+  invalid table includes parentheses around a literal (`eml(-(1), 1)`,
+  `eml((1), 1)`) and around a whole valid tree (`(eml(1, 1))`):
+  `eml_eval()` binds no `(`.
 - **Executable fixes:** the `tree_minus(quote(x))` text from the
   `eml(-x, 1)` message evaluates to a tree equal to `exp(-2)` at `x = 2`.
   `.tree_minus_fix()` is tested directly on a plain symbol, a

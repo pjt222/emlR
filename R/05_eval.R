@@ -69,14 +69,12 @@ eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
   #
   # Unary +/- are injected because R parses source-level negative
   # literals (`-1`) as `call("-", 1)`, which the guard accepts as a
-  # signed literal. `(` is injected too, but the is_eml_expr guard
-  # currently rejects every `(` call, so that binding is unreachable;
-  # it is kept pending a decision on whether parenthesised input should
-  # be accepted.
+  # signed literal. `(` is not injected: parentheses are not part of the
+  # grammar, so the guard rejects every `(` call, `-(1)` included.
   env <- list2env(c(
     list(
       eml = eml,
-      `-` = `-`, `+` = `+`, `(` = `(`
+      `-` = `-`, `+` = `+`
     ),
     vars
   ), parent = emptyenv())

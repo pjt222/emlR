@@ -96,15 +96,15 @@ never evaluated. Internally this then builds an environment and
 evaluates `expr` in it:
 
 ```r
-env <- list2env(c(list(eml = eml, `-` = `-`, `+` = `+`, `(` = `(`), vars),
+env <- list2env(c(list(eml = eml, `-` = `-`, `+` = `+`), vars),
                 parent = emptyenv())
 eval(expr, env)
 ```
 
 The empty parent keeps base R (`system`, `source`, ...) out of reach.
-The `(` binding is currently unreachable, because `is_eml_expr()`
-rejects every `(` call. Whether parenthesised input should be accepted
-is an open decision.
+Parentheses are not part of the grammar: `is_eml_expr()` rejects every
+`(` call, even around a literal (`-(1)`), so the environment binds no
+`(`.
 Returns complex unless
 `real = TRUE`, in which case it returns `Re(eval(expr, env))` after the
 imag-residue check.

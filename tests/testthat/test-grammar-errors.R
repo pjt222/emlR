@@ -415,11 +415,23 @@ test_that("odd head names stay bounded and keep the message format", {
   ))
   expect_match(backtick_message, "Calls to `a\\`b` are not", fixed = TRUE)
 
-  # The cut never splits an escape: with a newline at position 60 the
-  # label ends in the full "\n" escape, then the marker.
+  # The 60-character bound applies to the label as shown, and the cut
+  # keeps whole escapes: "\n" shows as two characters, so it fits after
+  # 58 others but not after 59, where it is dropped whole, not split.
+  fitting_head <- as.call(list(as.name(paste0(strrep("a", 58), "\nzzz")), 1))
+  expect_match(grammar_error_message(eml_K(fitting_head)),
+    paste0("`", strrep("a", 58), "\\n...`"), fixed = TRUE
+  )
   split_head <- as.call(list(as.name(paste0(strrep("a", 59), "\nzzz")), 1))
   expect_match(grammar_error_message(eml_K(split_head)),
-    paste0("`", strrep("a", 59), "\\n...`"), fixed = TRUE
+    paste0("`", strrep("a", 59), "...`"), fixed = TRUE
+  )
+
+  # Escapes wider than one character still fit the bound: 80 control
+  # characters show as fifteen whole "\001" escapes, 60 characters wide.
+  control_head <- as.call(list(as.name(strrep("\001", 80)), 1))
+  expect_match(grammar_error_message(eml_K(control_head)),
+    paste0("Calls to `", strrep("\\001", 15), "...` are not"), fixed = TRUE
   )
 })
 

@@ -231,19 +231,8 @@ is_eml_expr <- function(x) {
   if (identical(head_name, "(")) {
     return("Parentheses are not part of the EML grammar; drop them.")
   }
-  # Display an escaped, bounded copy of the name. Truncate the raw name
-  # first, so the cut never splits an escape such as \n; then escape it
-  # (a newline must not break the message format) and escape backticks,
-  # which encodeString() leaves alone, so the label's own backticks stay
-  # balanced for any name. The truncation marker goes inside them.
   head_name <- .valid_text(head_name)
-  name_is_long <- nchar(head_name) > 60L
-  head_text <- encodeString(substr(head_name, 1L, 60L))
-  head_text <- gsub("`", "\\`", head_text, fixed = TRUE)
-  if (name_is_long) {
-    head_text <- paste0(head_text, "...")
-  }
-  head_label <- paste0("`", head_text, "`")
+  head_label <- .display_label(head_name)
   grammar_text <- sprintf(
     paste0(
       "Calls to %s are not part of the EML grammar, which admits only ",
@@ -466,6 +455,29 @@ is_eml_expr <- function(x) {
 # work on it.
 .valid_text <- function(text) {
   if (validEnc(text)) text else iconv(text, "", "ASCII", sub = "byte")
+}
+
+# `text` shown inside backticks in a message, at most `max_chars`
+# characters wide. Each character is escaped on its own: a newline must
+# not break the message format, and backticks, which encodeString()
+# leaves alone, are escaped so the label's own backticks stay balanced.
+# The cut comes after escaping and keeps whole escapes, so the bound holds
+# however much escaping widens the name ("\001" shows as four characters)
+# and never splits an escape. Every character shows as at least one, so
+# the first max_chars + 1 are enough to tell whether anything was cut.
+# The marker "..." goes inside the backticks.
+.display_label <- function(text, max_chars = 60L) {
+  text <- .valid_text(text)
+  shown_chars <- encodeString(
+    strsplit(substr(text, 1L, max_chars + 1L), "", fixed = TRUE)[[1L]]
+  )
+  shown_chars <- gsub("`", "\\`", shown_chars, fixed = TRUE)
+  is_kept <- cumsum(nchar(shown_chars)) <= max_chars
+  label_text <- paste(shown_chars[is_kept], collapse = "")
+  if (!all(is_kept)) {
+    label_text <- paste0(label_text, "...")
+  }
+  paste0("`", label_text, "`")
 }
 
 # One-line deparse for messages. nlines bounds the work, so a stray

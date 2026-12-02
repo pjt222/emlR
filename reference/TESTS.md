@@ -367,7 +367,10 @@ Plus:
 - **Bounded output:** a 1000-row data frame deparses to one line of
   fewer than 120 characters. A 5000-character head name keeps the
   message under 600 characters and shows a balanced "`aaa...`" label.
-  A head name with a newline keeps the three-line format.
+  A head name with a newline keeps the three-line format. The label's
+  60-character bound applies after escaping and cuts on whole escapes:
+  80 `"\001"` characters show as fifteen `\001` escapes, and a `\n` that
+  would end at column 61 is dropped whole, not split.
 
 ---
 

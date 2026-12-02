@@ -129,10 +129,20 @@ is_eml_expr <- function(x) {
   }
   if (is.expression(x)) {
     # parse(text = ...) returns an expression vector, the most common way
-    # to build a tree from text; the tree is its element.
-    return(paste0(
-      "An expression vector is a container, not a call; ",
-      "pass its element instead, e.g. expr[[1]]."
+    # to build a tree from text; the tree is its element. Only a
+    # length-1 vector has an obvious element to point to.
+    if (length(x) == 1L) {
+      return(paste0(
+        "An expression vector is a container, not a call; ",
+        "pass its element instead, e.g. expr[[1]]."
+      ))
+    }
+    return(sprintf(
+      paste0(
+        "An expression vector of length %d is a container, not a call; ",
+        "an EML expression is a single tree."
+      ),
+      length(x)
     ))
   }
   if (is.numeric(x) || is.complex(x)) {
@@ -217,12 +227,14 @@ is_eml_expr <- function(x) {
   if (identical(head_name, "(")) {
     return("Parentheses are not part of the EML grammar; drop them.")
   }
-  # Display through deparse, not the raw name: bounded in length, and a
-  # name holding a newline is escaped instead of breaking the format.
-  head_label <- .deparse_short(call_head)
-  if (!startsWith(head_label, "`")) {
-    head_label <- paste0("`", head_label, "`")
+  # Display an escaped, bounded copy of the name: a newline in it must
+  # not break the message format, and the truncation marker goes inside
+  # the backticks so they stay balanced for any name.
+  head_text <- encodeString(head_name)
+  if (nchar(head_text) > 60L) {
+    head_text <- paste0(substr(head_text, 1L, 60L), "...")
   }
+  head_label <- paste0("`", head_text, "`")
   grammar_text <- sprintf(
     paste0(
       "Calls to %s are not part of the EML grammar, which admits only ",

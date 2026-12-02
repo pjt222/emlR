@@ -244,6 +244,12 @@ test_that("string and expression inputs get the fix that matches them", {
     "pass its element instead, e.g. expr[[1]]", fixed = TRUE
   )
   expect_true(is_eml_expr(parse(text = "eml(x, 1)")[[1]]))
+  # No single element to point to: no expr[[1]] advice.
+  for (input in list(expression(), parse(text = "eml(x, 1); eml(1, x)"))) {
+    message_text <- grammar_error_message(eml_K(input))
+    expect_false(grepl("expr[[1]]", message_text, fixed = TRUE))
+    expect_match(message_text, "is a container, not a call", fixed = TRUE)
+  }
 })
 
 test_that("base-R heads point to the matching tree_* constructor", {
@@ -289,6 +295,10 @@ test_that("odd head names stay bounded and keep the message format", {
   long_head <- as.call(list(as.name(strrep("a", 5000)), 1))
   long_message <- grammar_error_message(eml_K(long_head))
   expect_lt(nchar(long_message), 600L)
+  # The truncation marker sits inside balanced backticks.
+  expect_match(long_message, paste0("Calls to `", strrep("a", 60), "...`"),
+    fixed = TRUE
+  )
 
   newline_head <- as.call(list(as.name("a\nb"), 1))
   newline_lines <- strsplit(

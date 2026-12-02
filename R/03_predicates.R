@@ -13,11 +13,11 @@
 #' or a call (`-x`, `-eml(1, x)`) it is base-R negation, not an EML node,
 #' so the result is FALSE. An `eml()` node needs exactly two positional
 #' arguments: `eml(x, )` and named forms such as `eml(y = 2, x = 0)` are
-#' FALSE. [eml_eval()] matches names against `eml(x, y)` while
-#' [compile_eml()] ignores them, so a named node could evaluate
-#' differently in the two, or not at all. Functions that require an EML
-#' expression
-#' ([eml_eval()], [compile_eml()], [eml_K()] and the other inspectors)
+#' FALSE. Were they accepted, [eml_eval()] would match the names against
+#' `eml(x, y)` while [compile_eml()] would ignore them, so a named node
+#' could evaluate differently in the two, or not at all. Functions that
+#' require an EML expression ([eml_eval()], [compile_eml()], [eml_K()]
+#' and the other inspectors)
 #' report a rejected input by naming its first offending subexpression.
 #'
 #' @param x object to test.
@@ -32,8 +32,8 @@
 #' @family eml_predicates
 #' @export
 is_eml_expr <- function(x) {
-  # One walker encodes the grammar; the error path reuses it to name the
-  # offending node, so the yes/no answer and the diagnosis cannot drift.
+  # The same walker defines this answer and the error path's diagnosis,
+  # so the yes/no answer and the reported offending node cannot drift.
   is.null(.eml_grammar_violation(x))
 }
 
@@ -54,13 +54,15 @@ is_eml_expr <- function(x) {
 }
 
 # -----------------------------------------------------------------------------
-#  The grammar walker and its diagnostics. .eml_grammar_violation() is the
-#  single encoding of the EML grammar: is_eml_expr() is defined by it, and
-#  .stop_not_eml() reuses it to say *where* and *why* an input left the
-#  grammar instead of a bare "not an EML expression". The reason text is
-#  built only on the error path. Nothing here evaluates the offending
-#  node (it may be adversarial, see the eml_eval() security note); it is
-#  only deparsed.
+#  The grammar walker and its diagnostics. .eml_grammar_violation()
+#  defines is_eml_expr(), and .stop_not_eml() reuses it to say *where*
+#  and *why* an input left the grammar instead of a bare "not an EML
+#  expression". The inspectors and the compiler keep their own recursion
+#  but share its node predicate (.is_eml_node()) and the signed-literal
+#  fold, and send any node they cannot classify to .stop_not_eml(). The
+#  reason text is built only on the error path. Nothing here evaluates
+#  the offending node (it may be adversarial, see the eml_eval() security
+#  note); it is only deparsed.
 # -----------------------------------------------------------------------------
 
 # First node, pre-order and left to right, that breaks the EML grammar:
@@ -279,16 +281,17 @@ is_eml_expr <- function(x) {
     return("eml() is missing an argument; both l and r are required.")
   }
   paste0(
-    "eml() arguments must be positional, as in eml(l, r). eml_eval() ",
-    "matches names against eml(x, y) and compile_eml() ignores them, so ",
-    "a named node can evaluate differently in the two, or not at all."
+    "eml() arguments must be positional, as in eml(l, r). Were names ",
+    "accepted, eml_eval() would match them against eml(x, y) while ",
+    "compile_eml() would ignore them, so a named node could evaluate ",
+    "differently in the two, or not at all."
   )
 }
 
 # The tree_* constructor for a base-R head, keyed on name *and* argument
 # count: log(x, base) and unary `-` have no single-call counterpart and
-# must not map. A test checks every entry is an exported function of the
-# stated arity.
+# must not map. A test checks every entry resolves to an existing
+# function of the stated arity.
 .EML_CONSTRUCTORS <- list(
   unary = c(
     exp = "tree_exp", log = "tree_ln", sqrt = "tree_sqrt",

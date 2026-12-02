@@ -100,7 +100,9 @@ compile_eml <- function(expr) {
       walk(e[[3L]])
       emit(.OP_EML, 0L)
     } else {
-      stop("compile_eml: encountered non-EML subexpression: ", deparse(e))
+      # Unreachable behind the is_eml_expr() gate above; routed to the
+      # shared error so every entry point reports violations one way.
+      .stop_not_eml("compile_eml", e)
     }
   }
 

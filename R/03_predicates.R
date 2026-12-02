@@ -232,6 +232,7 @@ is_eml_expr <- function(x) {
   # (a newline must not break the message format) and escape backticks,
   # which encodeString() leaves alone, so the label's own backticks stay
   # balanced for any name. The truncation marker goes inside them.
+  head_name <- .valid_text(head_name)
   name_is_long <- nchar(head_name) > 60L
   head_text <- encodeString(substr(head_name, 1L, 60L))
   head_text <- gsub("`", "\\`", head_text, fixed = TRUE)
@@ -376,17 +377,38 @@ is_eml_expr <- function(x) {
 # non-syntactic names (`my var`) parseable; deparse() drops the
 # backticks on a bare symbol otherwise.
 .deparse_for_hint <- function(x, max_chars = 60L) {
-  text_lines <- deparse(x, width.cutoff = 60L, nlines = 2L, backtick = TRUE)
+  text_lines <- .deparse_or_null(x)
   if (length(text_lines) != 1L || nchar(text_lines) > max_chars) {
     return(NULL)
   }
   text_lines
 }
 
+# deparse() for the error path, or NULL where it throws. A symbol whose
+# name holds bytes invalid in the session encoding (as.name("caf\xe9")
+# in a UTF-8 locale) makes deparse() fail with "invalid multibyte
+# string"; the error path must still raise its own message.
+.deparse_or_null <- function(x) {
+  tryCatch(
+    deparse(x, width.cutoff = 60L, nlines = 2L, backtick = TRUE),
+    error = function(e) NULL
+  )
+}
+
+# `text` itself where it is valid in the session encoding; otherwise a
+# copy with each invalid byte shown as <xx>, so nchar() and substr() can
+# work on it.
+.valid_text <- function(text) {
+  if (validEnc(text)) text else iconv(text, "", "ASCII", sub = "byte")
+}
+
 # One-line deparse for messages. nlines bounds the work, so a stray
 # function or data frame passed as `expr` cannot flood the error.
 .deparse_short <- function(x, max_chars = 60L) {
-  text_lines <- deparse(x, width.cutoff = 60L, nlines = 2L, backtick = TRUE)
+  text_lines <- .deparse_or_null(x)
+  if (is.null(text_lines)) {
+    return("<cannot be deparsed: invalid character encoding>")
+  }
   text <- text_lines[[1L]]
   if (length(text_lines) > 1L || nchar(text) > max_chars) {
     text <- paste0(substr(text, 1L, max_chars), " ...")

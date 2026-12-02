@@ -320,6 +320,26 @@ test_that("odd head names stay bounded and keep the message format", {
   )
 })
 
+test_that("a name with invalid encoding still gets the shared message", {
+  # In a UTF-8 locale, deparse(), nchar() and substr() throw on the byte
+  # 0xe9 alone; the error path must not leak that raw error.
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
+  bad_name <- as.name("caf\xe9")
+  for (input in list(
+    call("eml", call("-", bad_name), 1), # via the deparse paths
+    as.call(list(bad_name, 1)) # via the head label
+  )) {
+    message_text <- grammar_error_message(eml_K(input))
+    expect_match(message_text, "eml_K: `expr` is not an EML expression.",
+      fixed = TRUE
+    )
+  }
+  expect_match(
+    grammar_error_message(eml_K(as.call(list(bad_name, 1)))),
+    "Calls to `caf<e9>` are not", fixed = TRUE
+  )
+})
+
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {
   eval_hint <- "evaluate it with eval(expr, vars) instead"
   # Whole input is an ordinary R call: the user may want plain eval().

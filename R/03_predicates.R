@@ -430,10 +430,13 @@ is_eml_expr <- function(x) {
 # whole of it does not fit on one line of `max_chars`. Never truncates:
 # a cut-off fragment of code is worse than no fix. backtick = TRUE keeps
 # non-syntactic names (`my var`) parseable; deparse() drops the
-# backticks on a bare symbol otherwise.
+# backticks on a bare symbol otherwise. Code holding a Unicode format
+# character is never spliced: raw, it can reorder or hide the code
+# around it, and escaped as <U+XXXX>, it would name another symbol.
 .deparse_for_hint <- function(x, max_chars = 60L) {
   text_lines <- .deparse_or_null(x)
-  if (length(text_lines) != 1L || nchar(text_lines) > max_chars) {
+  if (length(text_lines) != 1L || nchar(text_lines) > max_chars ||
+    grepl("\\p{Cf}", enc2utf8(text_lines), perl = TRUE)) {
     return(NULL)
   }
   text_lines
@@ -457,41 +460,67 @@ is_eml_expr <- function(x) {
   if (validEnc(text)) text else iconv(text, "", "ASCII", sub = "byte")
 }
 
+# Unicode format characters (\p{Cf}: U+202E right-to-left override,
+# U+200B zero-width space, ...) among `shown_chars`, one character each,
+# replaced by <U+XXXX>. encodeString() and deparse() escape control
+# characters and line separators but leave these raw, and raw they can
+# reorder or hide the text around them.
+.escape_format_chars <- function(shown_chars) {
+  is_format <- grepl("\\p{Cf}", shown_chars, perl = TRUE)
+  shown_chars[is_format] <- sprintf(
+    "<U+%04X>",
+    vapply(shown_chars[is_format], utf8ToInt, integer(1L), USE.NAMES = FALSE)
+  )
+  shown_chars
+}
+
+# The first max_chars + 1 characters of `text`, one per element, in UTF-8
+# for utf8ToInt(). Every character shows as at least one, so that is
+# enough to tell whether the shown text must be cut.
+.leading_chars <- function(text, max_chars) {
+  strsplit(enc2utf8(substr(text, 1L, max_chars + 1L)), "", fixed = TRUE)[[1L]]
+}
+
+# `shown_chars` joined, keeping whole ones up to `max_chars` characters,
+# so the bound holds however wide the escapes are and none is split.
+# `cut` says whether any were dropped.
+.join_within <- function(shown_chars, max_chars) {
+  is_kept <- cumsum(nchar(shown_chars)) <= max_chars
+  list(text = paste(shown_chars[is_kept], collapse = ""), cut = !all(is_kept))
+}
+
 # `text` shown inside backticks in a message, at most `max_chars`
 # characters wide. Each character is escaped on its own: a newline must
-# not break the message format, and backticks, which encodeString()
-# leaves alone, are escaped so the label's own backticks stay balanced.
-# The cut comes after escaping and keeps whole escapes, so the bound holds
-# however much escaping widens the name ("\001" shows as four characters)
-# and never splits an escape. Every character shows as at least one, so
-# the first max_chars + 1 are enough to tell whether anything was cut.
-# The marker "..." goes inside the backticks.
+# not break the message format; backticks, which encodeString() leaves
+# alone, are escaped so the label's own backticks stay balanced; and
+# format characters show as <U+XXXX>. The cut comes after escaping and
+# keeps whole escapes ("\001" shows as four characters). The marker "..."
+# goes inside the backticks.
 .display_label <- function(text, max_chars = 60L) {
-  text <- .valid_text(text)
-  shown_chars <- encodeString(
-    strsplit(substr(text, 1L, max_chars + 1L), "", fixed = TRUE)[[1L]]
-  )
+  shown_chars <- encodeString(.leading_chars(.valid_text(text), max_chars))
   shown_chars <- gsub("`", "\\`", shown_chars, fixed = TRUE)
-  is_kept <- cumsum(nchar(shown_chars)) <= max_chars
-  label_text <- paste(shown_chars[is_kept], collapse = "")
-  if (!all(is_kept)) {
-    label_text <- paste0(label_text, "...")
-  }
+  shown <- .join_within(.escape_format_chars(shown_chars), max_chars)
+  label_text <- if (shown$cut) paste0(shown$text, "...") else shown$text
   paste0("`", label_text, "`")
 }
 
 # One-line deparse for messages. nlines bounds the work, so a stray
 # function or data frame passed as `expr` cannot flood the error.
+# deparse() has already escaped control characters; format characters
+# are escaped here, before the cut, so they count towards the bound.
 .deparse_short <- function(x, max_chars = 60L) {
   text_lines <- .deparse_or_null(x)
   if (is.null(text_lines)) {
     return("<cannot be deparsed: invalid character encoding>")
   }
-  text <- text_lines[[1L]]
-  if (length(text_lines) > 1L || nchar(text) > max_chars) {
-    text <- paste0(substr(text, 1L, max_chars), " ...")
+  shown <- .join_within(
+    .escape_format_chars(.leading_chars(text_lines[[1L]], max_chars)),
+    max_chars
+  )
+  if (length(text_lines) > 1L || shown$cut) {
+    return(paste0(shown$text, " ..."))
   }
-  text
+  shown$text
 }
 
 # Raise the "not an EML expression" error for `caller`, naming the first

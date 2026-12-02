@@ -435,6 +435,60 @@ test_that("odd head names stay bounded and keep the message format", {
   )
 })
 
+test_that("format characters are escaped in the message, never spliced", {
+  # U+202E (right-to-left override) and U+200B (zero-width space) pass
+  # encodeString() and deparse() raw; raw, they reorder or hide text.
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
+  rlo_name <- paste0("ab", intToUtf8(0x202E), "cd")
+  zwsp_name <- paste0("a", intToUtf8(0x200B), "b")
+  has_format_char <- function(text) grepl("\\p{Cf}", text, perl = TRUE)
+
+  # Both display sites: the head label and the offending line.
+  head_message <- grammar_error_message(eml_K(
+    as.call(list(as.name(rlo_name), 1))
+  ))
+  expect_false(has_format_char(head_message))
+  expect_match(head_message, "Calls to `ab<U+202E>cd` are not", fixed = TRUE)
+  expect_match(head_message, "Offending subexpression: `ab<U+202E>cd`(1)",
+    fixed = TRUE
+  )
+
+  # Escapes count towards the label's bound and are kept whole: 80
+  # zero-width spaces show as seven <U+200B>, 56 characters wide.
+  wide_message <- grammar_error_message(eml_K(
+    as.call(list(as.name(strrep(intToUtf8(0x200B), 80)), 1))
+  ))
+  expect_match(wide_message,
+    paste0("Calls to `", strrep("<U+200B>", 7), "...` are not"),
+    fixed = TRUE
+  )
+
+  # The exact route has no parse-back check of its own, so only the
+  # format-character check keeps the override out of it.
+  rlo_operand <- call("eml", call("-", as.name(rlo_name)), 1)
+  for (message_text in list(
+    grammar_error_message(eml_eval(rlo_operand)),
+    grammar_error_message(compile_eml(rlo_operand))
+  )) {
+    expect_false(has_format_char(message_text))
+    expect_match(message_text,
+      "replace the negation with a new variable bound to its value",
+      fixed = TRUE
+    )
+  }
+
+  # A zero-width space parses (the parser refuses only bidi characters),
+  # so the parse-back guard alone would splice it into tree_minus().
+  zwsp_message <- grammar_error_message(eml_K(
+    call("eml", call("-", as.name(zwsp_name)), 1)
+  ))
+  expect_false(has_format_char(zwsp_message))
+  expect_match(zwsp_message,
+    "Build the negation inside the grammar with tree_minus().",
+    fixed = TRUE
+  )
+})
+
 test_that("a name with invalid encoding still gets the shared message", {
   # In a UTF-8 locale, deparse(), nchar() and substr() throw on the byte
   # 0xe9 alone; the error path must not leak that raw error.

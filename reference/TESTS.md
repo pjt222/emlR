@@ -371,6 +371,12 @@ Plus:
   60-character bound applies after escaping and cuts on whole escapes:
   80 `"\001"` characters show as fifteen `\001` escapes, and a `\n` that
   would end at column 61 is dropped whole, not split.
+- **Format characters** (UTF-8 locales only): U+202E in a head name
+  shows as `<U+202E>` in the label and on the offending line, 80 U+200B
+  show as seven whole `<U+200B>`, and neither reaches a code hint. The
+  exact route from `eml_eval` and `compile_eml` falls back to its
+  generic wording, and the `tree_minus()` fix is withheld for a U+200B
+  name that would parse back.
 
 ---
 

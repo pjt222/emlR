@@ -369,7 +369,9 @@ is_eml_expr <- function(x) {
     "Im(x) into (-pi, pi]."
   )
   fix_text <- .tree_minus_fix(operand)
-  if (!evaluates) {
+  # A string operand has no exact route: binding -"a" fails in R itself.
+  # tree_minus("a") still builds the negation of the variable a.
+  if (!evaluates || is.character(operand)) {
     # The inspectors measure the tree and never evaluate it, so a route
     # through `vars` means nothing there, and binding a variable would
     # change what they measure (eml_K of eml(neg_x, 1) is 3, of

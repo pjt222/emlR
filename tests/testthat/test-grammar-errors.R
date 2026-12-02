@@ -286,6 +286,20 @@ test_that("a negation in parentheses is advised on the inner operand", {
   )
 })
 
+test_that("a negated string gets no exact route", {
+  # Binding -"a" would fail in R itself; tree_minus("a") still works.
+  string_message <- grammar_error_message(
+    eml_eval(call("eml", call("-", "a"), 1))
+  )
+  expect_false(grepl("vars", string_message, fixed = TRUE))
+  expect_match(string_message,
+    "Build the negation inside the grammar with tree_minus().",
+    fixed = TRUE
+  )
+  expect_error(eval(quote(-"a")))
+  expect_true(is_eml_expr(tree_minus("a")))
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

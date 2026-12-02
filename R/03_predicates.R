@@ -347,6 +347,12 @@ is_eml_expr <- function(x) {
       "drop the `+`."
     ))
   }
+  # Parentheses only group: -(x) negates x, so the advice below names x
+  # and can offer tree_minus(quote(x)).
+  while (is.call(operand) && length(operand) == 2L &&
+    identical(operand[[1L]], as.name("("))) {
+    operand <- operand[[2L]]
+  }
   message_text <- paste0(
     "Unary `-` is accepted only on a numeric literal such as `-1`; ",
     "on anything else it is base-R negation, not an EML node."

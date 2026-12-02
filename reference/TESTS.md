@@ -315,6 +315,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(+x, 1)`                   | ``drop the `+` ``                                     |
 | `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
 | `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
+| `eml(-(x), 1)`, `eml(-((x)), 1)` | advice on `x`: `neg_x = -x`, `tree_minus(quote(x))`  |
 | `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``                      |
 | `+ - * / ^` (binary)           | `tree_add/sub/mul/div/pow() builds`                   |
 | `exp log sqrt sin cos` (unary) | `tree_exp/ln/sqrt/sin/cos() builds`                   |

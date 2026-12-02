@@ -273,6 +273,19 @@ test_that("a sign on a bracketed or signed literal asks for one literal", {
   )
 })
 
+test_that("a negation in parentheses is advised on the inner operand", {
+  # -(x) negates x: the advice names x, as it does for -x.
+  bracketed_negation <- quote(eml(-(x), 1))
+  evaluator_message <- grammar_error_message(eml_eval(bracketed_negation))
+  expect_match(evaluator_message, "vars = list(neg_x = -x)", fixed = TRUE)
+  expect_match(evaluator_message, "write tree_minus(quote(x)).", fixed = TRUE)
+  expect_match(
+    grammar_error_message(eml_K(quote(eml(-((x)), 1)))),
+    "Write the negation inside the grammar as tree_minus(quote(x)).",
+    fixed = TRUE
+  )
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

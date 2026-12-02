@@ -122,8 +122,14 @@ fix where one exists. For example:
   `tree_minus(quote(<operand>))` for a tree that must stay pure EML, and
   says that `tree_minus()` equals `-x` only where `log(exp(x)) = x`. The
   four inspectors never evaluate the tree, so they offer only
-  `tree_minus()` and the caveat. The operand is spliced in only when it
-  is valid EML and its deparse fits on one line and parses back.
+  `tree_minus()` and the caveat. Parentheses around the operand are
+  dropped first (`-(x)` is advised as `-x`), and a string operand gets
+  no exact route (`-"a"` cannot be evaluated). Code is spliced into a
+  message only when its deparse fits on one line, holds no Unicode
+  format character, and parses. `tree_minus(quote(<operand>))` also
+  needs a valid EML operand that parses back to a valid tree; the exact
+  route's operand need not be EML (`-(x + 1)` gives
+  `vars = list(neg_value = -(x + 1))`).
 - A sign on a literal reached through any mix of parentheses and
   further signs (`-(1)`, `-(-1)`, `--1`, `---1`, `-(-(1))`) asks for one
   signed literal instead.

@@ -95,7 +95,7 @@ compile_eml <- function(expr) {
       emit(.OP_LIT, add_const(e))
     } else if (is_eml_var(e)) {
       emit(.OP_VAR, add_var(as.character(e)))
-    } else if (is_eml_call(e)) {
+    } else if (.is_eml_node(e)) {
       walk(e[[2L]])
       walk(e[[3L]])
       emit(.OP_EML, 0L)

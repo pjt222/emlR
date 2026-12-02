@@ -59,6 +59,10 @@ is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...),
                      # and for unary +/- on a literal (the parse of
                      # `-1` is call("-", 1)). Unary +/- on a name or
                      # call (`-x`) is base-R negation, so FALSE.
+                     # An eml() node needs exactly two positional,
+                     # non-missing arguments: eml(x, ) and
+                     # eml(y = 2, x = 0) are FALSE (eval matches
+                     # names, the bytecode positions).
 is_eml_call(x)       # TRUE only for call("eml", l, r)
 is_eml_const(x)      # TRUE for numeric/complex literal
 is_eml_var(x)        # TRUE for name
@@ -114,7 +118,9 @@ fix where one exists. For example:
   fits on one line and parses back. The message also says that
   `tree_minus()` equals `-x` only where `log(exp(x)) = x`, and gives the
   exact route of binding the negated value as a variable.
-- A malformed `eml()` call reports its argument count.
+- A malformed `eml()` call reports its argument count, its missing
+  argument, or its named arguments. Names are rejected because
+  `eml_eval()` would match them by name and `compile_eml()` by position.
 - A base-R arithmetic or elementary head (`+`, `log`, `sin`, ...) names
   its `tree_*` constructor, matched on head and argument count. Other
   heads point to `eml_catalog()`.

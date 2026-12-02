@@ -22,7 +22,9 @@ offending_line <- function(message_text) {
 valid_inputs <- list(
   1, 0 + 1i, -Inf, quote(x),
   quote(eml(1, x)), quote(eml(-1, x)), quote(eml(+1, x)),
-  quote(eml(x, -2.5)), tree_ln("x"), tree_sin("x")
+  quote(eml(x, -2.5)), tree_ln("x"), tree_sin("x"),
+  # Names that are all empty strings are positional in effect.
+  stats::setNames(quote(eml(1, x)), c("", "", ""))
 )
 
 invalid_inputs <- list(
@@ -41,7 +43,10 @@ invalid_inputs <- list(
   call("eml", "x", 1),
   call("eml", c(1, 2), 1),
   c(1, 2), "x", NULL, TRUE, list(), mean, data.frame(a = 1),
-  "eml(x, 1)", "", NA_character_, parse(text = "eml(x, 1)")
+  "eml(x, 1)", "", NA_character_, parse(text = "eml(x, 1)"),
+  quote(eml(x, )), quote(eml(, 1)), quote(eml(l = x, r = 1)),
+  quote(eml(y = 1, x = x)), quote(eml(x, y = 1)),
+  quote(eml(1, eml(y = 2, x = 0)))
 )
 
 test_that("is_eml_expr accepts exactly the valid table", {
@@ -305,6 +310,38 @@ test_that("eml_eval adds the eval() hint only for a whole non-EML call", {
   ))
 })
 
+test_that("eml() nodes with named or missing arguments are rejected", {
+  # Named arguments made the evaluators disagree before this rule:
+  # eml_eval matched eml(y = 2, x = 0) by name (exp(0) - log(2)), the
+  # bytecode by position (exp(2) - log(0) = Inf). Both now reject it.
+  named <- quote(eml(y = 2, x = 0))
+  expect_match(grammar_error_message(eml_eval(named)),
+    "eml() arguments must be positional", fixed = TRUE
+  )
+  expect_match(grammar_error_message(compile_eml(named)),
+    "eml() arguments must be positional", fixed = TRUE
+  )
+  expect_match(grammar_error_message(eml_K(named)),
+    "eml() arguments must be positional", fixed = TRUE
+  )
+  # A missing argument is reported on the eml() call itself; the empty
+  # symbol would deparse to nothing.
+  missing_message <- grammar_error_message(eml_depth(quote(eml(x, ))))
+  expect_match(missing_message, "Offending subexpression: eml(x, )",
+    fixed = TRUE
+  )
+  expect_match(missing_message, "eml() is missing an argument",
+    fixed = TRUE
+  )
+  # The positional form of the same node stays valid, and both
+  # evaluators agree on it.
+  positional <- quote(eml(0, 2))
+  expect_equal(
+    run_bytecode(compile_eml(positional)), eml_eval(positional),
+    tolerance = 1e-12
+  )
+})
+
 test_that("all six entry points name the same offending subexpression", {
   entry_points <- list(
     eml_eval = function(e) eml_eval(e),
@@ -318,7 +355,11 @@ test_that("all six entry points name the same offending subexpression", {
     quote(eml(-x, 1)),
     # Several violations: the first in left-to-right pre-order is x + 1.
     quote(eml(eml(x + 1, sin(y)), -z)),
-    quote(eml(1, eml((x), 1)))
+    quote(eml(1, eml((x), 1))),
+    # Malformed eml() nodes: the inspectors and the compiler must report
+    # them too, not only the gate.
+    quote(eml(1, eml(y = 2, x = 0))),
+    quote(eml(1, eml(x, )))
   )
   for (input in inputs) {
     expected_line <- offending_line(grammar_error_message(eml_eval(input)))

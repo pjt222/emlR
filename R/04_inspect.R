@@ -32,7 +32,7 @@ eml_K <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(1L + eml_K(expr[[2L]]) + eml_K(expr[[3L]]))
   }
   .stop_not_eml("eml_K", expr)
@@ -56,7 +56,7 @@ eml_leafcount <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(eml_leafcount(expr[[2L]]) + eml_leafcount(expr[[3L]]))
   }
   .stop_not_eml("eml_leafcount", expr)
@@ -79,7 +79,7 @@ eml_depth <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(0L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(1L + max(eml_depth(expr[[2L]]), eml_depth(expr[[3L]])))
   }
   .stop_not_eml("eml_depth", expr)
@@ -107,7 +107,7 @@ eml_rpn <- function(expr) {
   if (is_eml_var(expr)) {
     return(as.character(expr))
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(paste(eml_rpn(expr[[2L]]), eml_rpn(expr[[3L]]), "E"))
   }
   .stop_not_eml("eml_rpn", expr)

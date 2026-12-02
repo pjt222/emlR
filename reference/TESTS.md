@@ -308,6 +308,8 @@ Offending subexpression: <first violation, pre-order left to right>
 | `log(x)`, `sin(x)`             | `tree_ln()`, `tree_sin()` `builds`                    |
 | `log(x, 2)`, `tan(x)`          | no constructor; `eml_catalog() lists EML constructions` |
 | `call("eml", 1, 2, 3)`         | `eml() takes exactly 2 arguments; ... has 3.`         |
+| `eml(x, )`                     | names `eml(x, )`, `eml() is missing an argument`      |
+| `eml(y = 2, x = 0)`            | `eml() arguments must be positional` (from `eml_eval`, `compile_eml`, `eml_K`) |
 | `eml((x), 1)`                  | `Parentheses are not part of the EML grammar`         |
 | `emlR::eml(x, 1)`              | `drop the namespace prefix`                           |
 | `call("eml", "x", 1)`, `"x"`   | `use eml_var("x") instead`                            |
@@ -335,7 +337,10 @@ Plus:
 - **Constructor table:** every entry is an exported function with the
   arity it is keyed on.
 - **Same node everywhere:** all six entry points report the same
-  `Offending subexpression:` line for multi-violation inputs.
+  `Offending subexpression:` line for multi-violation inputs. This
+  includes a nested named node, `eml(1, eml(y = 2, x = 0))`, and a
+  nested missing argument, `eml(1, eml(x, ))`. Without that, the
+  inspectors would report them differently from the gate.
 - **`eval()` hint:** `eml_eval` adds it only when the whole input is a
   non-EML call. It is left out for a nested violation, a malformed
   `eml()`, a parenthesised input, and a top-level unary `-x` or `+x`.

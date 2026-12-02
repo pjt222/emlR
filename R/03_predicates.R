@@ -11,7 +11,10 @@
 #' A unary `-` or `+` is accepted only on a numeric/complex literal,
 #' because R parses the source literal `-1` as `call("-", 1)`. On a name
 #' or a call (`-x`, `-eml(1, x)`) it is base-R negation, not an EML node,
-#' so the result is FALSE. Functions that require an EML expression
+#' so the result is FALSE. An `eml()` node needs exactly two positional
+#' arguments: `eml(x, )` and named forms such as `eml(y = 2, x = 0)` are
+#' FALSE, because evaluation by name and the positional bytecode would
+#' disagree on them. Functions that require an EML expression
 #' ([eml_eval()], [compile_eml()], [eml_K()] and the other inspectors)
 #' report a rejected input by naming its first offending subexpression.
 #'
@@ -67,7 +70,7 @@ is_eml_expr <- function(x) {
   if (is_eml_const(x) || is_eml_var(x)) {
     return(NULL)
   }
-  if (is_eml_call(x)) {
+  if (.is_eml_node(x)) {
     left_violation <- .eml_grammar_violation(x[[2L]])
     if (!is.null(left_violation)) {
       return(left_violation)
@@ -86,6 +89,23 @@ is_eml_expr <- function(x) {
     return(NULL)
   }
   list(node = x)
+}
+
+# A well-formed EML node: an eml() call with exactly two positional,
+# non-missing arguments. Stricter than the exported is_eml_call(), which
+# checks only the head and the count. Named arguments are rejected
+# because the evaluators disagree on them: eval() (eml_eval, and the
+# constant folder) matches eml(y = 2, x = 0) by name, giving
+# exp(0) - log(2), while the bytecode compiler and the inspectors take
+# arguments by position, giving exp(2) - log(0) = Inf. A missing
+# argument, eml(x, ), is an empty symbol that is.name() accepts but no
+# evaluator can use. The empty symbol is tested in place: binding it to
+# a local variable makes R signal "argument is missing" on first use.
+.is_eml_node <- function(x) {
+  is_eml_call(x) &&
+    (is.null(names(x)) || !any(nzchar(names(x)))) &&
+    !identical(x[[2L]], quote(expr = )) &&
+    !identical(x[[3L]], quote(expr = ))
 }
 
 # Why a single node is outside the grammar, phrased as a fix where one
@@ -176,9 +196,7 @@ is_eml_expr <- function(x) {
   }
   head_name <- as.character(call_head)
   if (identical(head_name, "eml")) {
-    return(sprintf(
-      "eml() takes exactly 2 arguments; this call has %d.", n_args
-    ))
+    return(.eml_malformed_node_reason(x, n_args))
   }
   if (head_name %in% c("-", "+") && n_args == 1L) {
     return(.eml_unary_violation_reason(head_name, x[[2L]]))
@@ -215,6 +233,25 @@ is_eml_expr <- function(x) {
       "eml_catalog() lists EML constructions of the arithmetic operators ",
       "and the elementary functions."
     )
+  )
+}
+
+# An eml() call that .is_eml_node() rejected: wrong count, a missing
+# argument, or a named one (see .is_eml_node() for why names matter).
+.eml_malformed_node_reason <- function(x, n_args) {
+  if (n_args != 2L) {
+    return(sprintf(
+      "eml() takes exactly 2 arguments; this call has %d.", n_args
+    ))
+  }
+  if (identical(x[[2L]], quote(expr = )) ||
+    identical(x[[3L]], quote(expr = ))) {
+    return("eml() is missing an argument; both l and r are required.")
+  }
+  paste0(
+    "eml() arguments must be positional, as in eml(l, r). A named ",
+    "argument is matched by name in eml_eval() but by position in ",
+    "compile_eml(), so the two would compute different values."
   )
 }
 

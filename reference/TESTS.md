@@ -301,6 +301,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(-x, 1)`                   | `tree_minus(quote(x))`                                |
 | `eml(-x, 1)`, caveat           | `equals -x only where log(exp(x)) = x`                |
 | `eml(-x, 1)`, exact route      | `vars = list(neg_x = -x)`                             |
+| `eml(-x, 1)`, `eml(-(x+1), 1)` | exact route before `tree_minus(`                      |
 | ``eml(-`my var`, 1)``          | ``tree_minus(quote(`my var`))`` (backticks kept)      |
 | `eml(-(x + 1), 1)`             | `with tree_minus().` (no spliced fix)                 |
 | `eml(-tree_sin(x), 1)`         | `with tree_minus().` (too long to splice)             |

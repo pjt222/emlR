@@ -48,9 +48,10 @@ generates all elementary functions on the principal branch.
   and `eml_leafcount()` reject non-EML input with an error that names
   the first offending subexpression and, where one exists, a fix. A
   unary minus is accepted only on a literal (`eml(-1, x)`), so
-  `eml(-x, 1)` is an error. The error points to `tree_minus(quote(x))`,
-  says where that construction equals `-x`, and gives the exact
-  alternative of binding the negated value as a variable.
+  `eml(-x, 1)` is an error. The error first gives the exact fix,
+  binding the negated value as a variable. It then offers
+  `tree_minus(quote(x))` for a tree that must stay pure EML, and says
+  where that construction equals `-x`.
 * An `eml()` node needs exactly two positional arguments. `eml(x, )`
   and named forms such as `eml(y = 2, x = 0)` are rejected by
   `is_eml_expr()` and the six entry points above. Argument names are

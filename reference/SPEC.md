@@ -115,11 +115,12 @@ input the same way. The error names the caller, the first offending
 subexpression (pre-order, left to right), and a targeted reason with a
 fix where one exists. For example:
 
-- Unary minus on a non-literal suggests `tree_minus(quote(<operand>))`.
-  The operand is spliced in only when it is valid EML and its deparse
-  fits on one line and parses back. The message also says that
-  `tree_minus()` equals `-x` only where `log(exp(x)) = x`, and gives the
-  exact route of binding the negated value as a variable.
+- Unary minus on a non-literal first gives the exact route: bind the
+  negated value as a new variable. It then offers
+  `tree_minus(quote(<operand>))` for a tree that must stay pure EML, and
+  says that `tree_minus()` equals `-x` only where `log(exp(x)) = x`. The
+  operand is spliced in only when it is valid EML and its deparse fits
+  on one line and parses back.
 - A malformed `eml()` call reports its argument count, its missing
   argument, or its named arguments. Names are rejected because
   `eml_eval()` would match them against `eml(x, y)` while

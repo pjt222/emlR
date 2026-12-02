@@ -18,12 +18,13 @@
 #' `expr` must pass [is_eml_expr()]: it may contain only `eml(l, r)`
 #' calls, variable names, and single numeric/complex literals. A unary
 #' minus is accepted only on a literal (`-1`). `eml(-x, 1)` is an error,
-#' because `-x` is base-R negation, not an EML node. Write the negation
-#' inside the grammar with [tree_minus()] instead:
-#' `eml_node(tree_minus("x"), 1)`. Note that [tree_minus()] is the
-#' catalog construction `0 - log(exp(x))`, which equals `-x` only where
-#' `log(exp(x)) = x`; for an exact value, bind the negated value as a
-#' variable instead. A rejected `expr` raises an error that names the
+#' because `-x` is base-R negation, not an EML node. For an exact value,
+#' bind the negated value as a new variable:
+#' `eml_eval(quote(eml(neg_x, 1)), list(neg_x = -x))`. To keep the tree
+#' pure EML in `x`, write the negation with [tree_minus()] instead:
+#' `eml_node(tree_minus("x"), 1)`. [tree_minus()] is the catalog
+#' construction `0 - log(exp(x))`, which equals `-x` only where
+#' `log(exp(x)) = x`. A rejected `expr` raises an error that names the
 #' first offending subexpression and, where one exists, a fix. [eml_K()],
 #' [eml_depth()], [eml_rpn()], [eml_leafcount()] and [compile_eml()]
 #' report violations the same way.

@@ -150,6 +150,12 @@ test_that("the tree_minus hint states where it is exact, and the exact route", {
       fixed = TRUE
     )
     expect_match(message_text, "vars = list(neg_x = -x)", fixed = TRUE)
+    # The exact route leads; tree_minus() is the second, qualified offer,
+    # in both the spliced and the unspliced message.
+    expect_lt(
+      regexpr("vars = list(neg_x = -x)", message_text, fixed = TRUE),
+      regexpr("tree_minus(", message_text, fixed = TRUE)
+    )
   }
   tm <- tree_minus("x")
   expect_equal(eml_eval(tm, list(x = 1e-20)), 0 + 0i) # tiny |x|: lost

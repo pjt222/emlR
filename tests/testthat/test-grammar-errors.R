@@ -1,0 +1,187 @@
+# Grammar-violation diagnostics. is_eml_expr() gates every entry point;
+# .eml_grammar_violation() explains a rejection. These tests pin the two
+# encodings of the grammar together, check that each violation class gets
+# its targeted message, and that the suggested fixes actually work.
+
+grammar_error_message <- function(code) {
+  tryCatch(
+    {
+      force(code)
+      NA_character_
+    },
+    error = conditionMessage
+  )
+}
+
+offending_line <- function(message_text) {
+  message_lines <- strsplit(message_text, "\n", fixed = TRUE)[[1L]]
+  grep("^Offending subexpression:", message_lines, value = TRUE)
+}
+
+valid_inputs <- list(
+  1, 0 + 1i, -Inf, quote(x),
+  quote(eml(1, x)), quote(eml(-1, x)), quote(eml(+1, x)),
+  quote(eml(x, -2.5)), tree_ln("x"), tree_sin("x")
+)
+
+invalid_inputs <- list(
+  quote(eml(-x, 1)),
+  quote(eml(+x, 1)),
+  quote(eml(-(x + 1), 1)),
+  quote(eml(--1, 1)),
+  quote(eml(1, eml(x + 1, 1))),
+  quote(x + y),
+  quote(sin(x)),
+  quote(eml((x), 1)),
+  quote(emlR::eml(x, 1)),
+  quote(f()(x)),
+  call("eml", 1),
+  call("eml", 1, 2, 3),
+  call("eml", "x", 1),
+  call("eml", c(1, 2), 1),
+  c(1, 2), "x", NULL, TRUE, list(), mean, data.frame(a = 1)
+)
+
+test_that(".eml_grammar_violation agrees with is_eml_expr on every input", {
+  for (input in c(valid_inputs, invalid_inputs)) {
+    expect_identical(
+      is.null(.eml_grammar_violation(input)),
+      is_eml_expr(input),
+      info = paste(deparse(input, nlines = 1L), collapse = "")
+    )
+  }
+})
+
+test_that("unary minus on a non-literal names the node and a working fix", {
+  message_text <- grammar_error_message(
+    eml_eval(quote(eml(-x, 1)), list(x = 2))
+  )
+  expect_match(message_text, "eml_eval: `expr` is not an EML expression.",
+    fixed = TRUE
+  )
+  expect_match(message_text, "Offending subexpression: -x", fixed = TRUE)
+  expect_match(message_text, "tree_minus(quote(x))", fixed = TRUE)
+
+  # Following the hint literally must give a valid tree with the value
+  # the user meant: eml(-x, 1) = exp(-x).
+  hint_text <- regmatches(
+    message_text, regexpr("tree_minus\\(quote\\([^)]*\\)\\)", message_text)
+  )
+  fixed_tree <- eml_node(eval(str2lang(hint_text)), 1)
+  expect_true(is_eml_expr(fixed_tree))
+  expect_equal(
+    eml_eval(fixed_tree, list(x = 2), real = TRUE), exp(-2),
+    tolerance = 1e-12
+  )
+})
+
+test_that("unary minus on an invalid operand gives no spliced fix", {
+  # tree_minus(quote(x + 1)) would be rejected too, so the message points
+  # at tree_minus() without pasting the broken operand into it.
+  message_text <- grammar_error_message(eml_K(quote(eml(-(x + 1), 1))))
+  expect_match(message_text, "Offending subexpression: -(x + 1)",
+    fixed = TRUE
+  )
+  expect_match(message_text, "with tree_minus().", fixed = TRUE)
+  expect_false(grepl("tree_minus(quote(", message_text, fixed = TRUE))
+})
+
+test_that("each violation class gets its targeted reason", {
+  expect_match(
+    grammar_error_message(eml_eval(quote(eml(+x, 1)))),
+    "drop the `+`", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_eval(quote(eml(1, eml(x + 1, 1))))),
+    "Offending subexpression: x + 1\nCalls to `+` are not part of",
+    fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(compile_eml(call("eml", 1, 2, 3))),
+    "eml() takes exactly 2 arguments; this call has 3.", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_depth(quote(eml((x), 1)))),
+    "Parentheses are not part of the EML grammar", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_rpn(quote(emlR::eml(x, 1)))),
+    "drop the namespace prefix", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_K(quote(f()(x)))),
+    "The call head `f()` is not a function name", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_eval(call("eml", "x", 1))),
+    "use eml_var(\"x\") instead", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_leafcount(call("eml", c(1, 2), 1))),
+    "this one has length 2", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_eval(mean)),
+    "An object of class function cannot appear", fixed = TRUE
+  )
+})
+
+test_that("eml_eval adds the eval() hint only for a whole non-EML call", {
+  eval_hint <- "evaluate it with eval(expr, vars) instead"
+  # Whole input is an ordinary R call: the user may want plain eval().
+  expect_match(grammar_error_message(eml_eval(quote(x + y))), eval_hint,
+    fixed = TRUE
+  )
+  # Violation nested inside an eml() tree, a malformed eml(), and a
+  # parenthesised input all show EML intent: no eval() hint.
+  for (input in list(
+    quote(eml(1, eml(x + 1, 1))), call("eml", 1, 2, 3), quote((eml(x, 1)))
+  )) {
+    expect_false(
+      grepl(eval_hint, grammar_error_message(eml_eval(input)), fixed = TRUE),
+      info = paste(deparse(input), collapse = "")
+    )
+  }
+  # The other entry points never add it.
+  expect_false(grepl(eval_hint, grammar_error_message(eml_K(quote(x + y))),
+    fixed = TRUE
+  ))
+})
+
+test_that("all six entry points name the same offending subexpression", {
+  entry_points <- list(
+    eml_eval = function(e) eml_eval(e),
+    compile_eml = compile_eml,
+    eml_K = eml_K,
+    eml_depth = eml_depth,
+    eml_rpn = eml_rpn,
+    eml_leafcount = eml_leafcount
+  )
+  inputs <- list(
+    quote(eml(-x, 1)),
+    # Several violations: the first in left-to-right pre-order is x + 1.
+    quote(eml(eml(x + 1, sin(y)), -z)),
+    quote(eml(1, eml((x), 1)))
+  )
+  for (input in inputs) {
+    expected_line <- offending_line(grammar_error_message(eml_eval(input)))
+    expect_length(expected_line, 1L)
+    for (entry_name in names(entry_points)) {
+      message_text <- grammar_error_message(entry_points[[entry_name]](input))
+      expect_identical(
+        offending_line(message_text), expected_line,
+        info = paste(entry_name, deparse(input))
+      )
+      expect_match(message_text, paste0("^", entry_name, ": "),
+        info = entry_name
+      )
+    }
+  }
+})
+
+test_that("a large stray object is deparsed to one bounded line", {
+  big_frame <- data.frame(a = seq_len(1000), b = rnorm(1000))
+  line <- offending_line(grammar_error_message(eml_eval(big_frame)))
+  expect_length(line, 1L)
+  expect_lt(nchar(line), 120L)
+})

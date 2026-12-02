@@ -42,10 +42,7 @@
 #   input:"ast.internal", output:"bytecode.internal"
 compile_eml <- function(expr) {
   if (!is_eml_expr(expr)) {
-    stop(
-      "compile_eml: not an EML expression (",
-      paste(class(expr), collapse = "/"), ")."
-    )
+    .stop_not_eml("compile_eml", expr)
   }
 
   # Pre-size the buffers using the K (total node count); each node emits

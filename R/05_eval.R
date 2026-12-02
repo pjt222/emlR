@@ -15,6 +15,16 @@
 #' EML). Set `real = TRUE` to return `Re(z)`, warning if the imaginary
 #' residue exceeds `tol` (the real part is still returned).
 #'
+#' `expr` must pass [is_eml_expr()]: it may contain only `eml(l, r)`
+#' calls, variable names, and single numeric/complex literals. A unary
+#' minus is accepted only on a literal (`-1`). `eml(-x, 1)` is an error,
+#' because `-x` is base-R negation, not an EML node. Write the negation
+#' inside the grammar with [tree_minus()] instead:
+#' `eml_node(tree_minus("x"), 1)`. A rejected `expr` raises an error that
+#' names the first offending subexpression and how to fix it. [eml_K()],
+#' [eml_depth()], [eml_rpn()], [eml_leafcount()] and [compile_eml()]
+#' report violations the same way.
+#'
 #' @param expr an EML expression.
 #' @param vars named list of variable bindings, e.g. `list(x = 2)`.
 #' @param real logical; if `TRUE`, return the real part with an
@@ -39,10 +49,7 @@
 #   input:"ast.internal"
 eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
   if (!is_eml_expr(expr)) {
-    stop(
-      "eml_eval: `expr` must be an EML expression. ",
-      "Use `eval(expr, ...)` directly to evaluate other R calls."
-    )
+    .stop_not_eml("eml_eval", expr, eval_hint = TRUE)
   }
   if (!is.list(vars)) {
     stop("eml_eval: `vars` must be a (possibly empty) named list.")

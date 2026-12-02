@@ -215,12 +215,14 @@ is_eml_expr <- function(x) {
         "drop the namespace prefix and write eml(...)."
       ))
     }
+    # The deparse may hold backticks of its own (`a b`(1)); escape them,
+    # as for a name head, so the label's backticks stay balanced.
     return(sprintf(
       paste0(
         "The call head `%s` is not a function name; only eml(l, r) ",
         "calls are part of the EML grammar."
       ),
-      .deparse_short(call_head)
+      gsub("`", "\\`", .deparse_short(call_head), fixed = TRUE)
     ))
   }
   head_name <- as.character(call_head)

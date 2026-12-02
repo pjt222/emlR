@@ -327,6 +327,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(y = 2, x = 0)`            | `eml() arguments must be positional`                  |
 | `eml((x), 1)`                  | `Parentheses are not part of the EML grammar`         |
 | `emlR::eml(x, 1)`              | `drop the namespace prefix`                           |
+| `f()(x)`, `` `a b`(1)(2) ``    | ``The call head `f()` ``; backticks escaped: `` `\`a b\`(1)` `` |
 | `call("eml", "x", 1)`, `"x"`   | `use eml_var("x") instead`                            |
 | ``"`my var`"``                 | `use eml_var("my var") instead`                       |
 | `"eml(x, 1)"`                  | `parse it with str2lang("eml(x, 1)")`                 |

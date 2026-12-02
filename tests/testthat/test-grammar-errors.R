@@ -353,6 +353,13 @@ test_that("each violation class gets its targeted reason", {
     grammar_error_message(eml_K(quote(f()(x)))),
     "The call head `f()` is not a function name", fixed = TRUE
   )
+  # Backticks inside the head's deparse are escaped, as for a name head.
+  expect_match(
+    grammar_error_message(eml_K(
+      as.call(list(as.call(list(as.name("a b"), 1)), 2))
+    )),
+    "The call head `\\`a b\\`(1)` is not a function name", fixed = TRUE
+  )
   expect_match(
     grammar_error_message(eml_eval(call("eml", "x", 1))),
     "use eml_var(\"x\") instead", fixed = TRUE

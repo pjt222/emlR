@@ -374,10 +374,12 @@ is_eml_expr <- function(x) {
   # A string operand has no exact route: binding -"a" fails in R itself.
   # tree_minus("a") still builds the negation of the variable a.
   if (!evaluates || is.character(operand)) {
-    # The inspectors measure the tree and never evaluate it, so a route
-    # through `vars` means nothing there, and binding a variable would
-    # change what they measure (eml_K of eml(neg_x, 1) is 3, of
-    # eml_node(tree_minus("x"), 1) is 19). Offer only the construction.
+    # The inspectors never evaluate, so a route through `vars` means
+    # nothing to them. What they measure is a pure-EML tree in the
+    # input's own variables; eml(-x, 1) has no such measure, and only a
+    # construction such as tree_minus() gives it one (eml_K of
+    # eml_node(tree_minus("x"), 1) is 19). Binding neg_x instead gives a
+    # tree in another variable (eml_K of eml(neg_x, 1) is 3).
     tree_text <- if (is.null(fix_text)) {
       "Build the negation inside the grammar with tree_minus()."
     } else {

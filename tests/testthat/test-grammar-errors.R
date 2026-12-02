@@ -38,7 +38,8 @@ invalid_inputs <- list(
   quote(sin(x)),
   quote(eml((x), 1)),
   # Parentheses are rejected even around a literal or a whole valid
-  # tree; eml_eval() binds no `(`, so accepting one would fail at eval.
+  # tree. (eml_eval() also binds no `(`, but the walker rejects every
+  # `(` first, so no test here can observe the binding.)
   quote(eml(-(1), 1)),
   quote(eml((1), 1)),
   quote((eml(1, 1))),

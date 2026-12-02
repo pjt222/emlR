@@ -340,8 +340,10 @@ Plus:
   the walker, including an offending `NULL`. `is_eml_expr()` is defined
   by that same walker, so there is no second encoding to pin. The
   invalid table includes parentheses around a literal (`eml(-(1), 1)`,
-  `eml((1), 1)`) and around a whole valid tree (`(eml(1, 1))`):
-  `eml_eval()` binds no `(`.
+  `eml((1), 1)`) and around a whole valid tree (`(eml(1, 1))`). No test
+  covers the removal of the `(` binding from `eml_eval()` (`9a6dde6`):
+  the walker rejects every `(` before evaluation, so the binding cannot
+  be observed (putting it back fails 0 tests).
 - **Executable fixes:** the `tree_minus(quote(x))` text from the
   `eml(-x, 1)` message evaluates to a tree equal to `exp(-2)` at `x = 2`.
   `.tree_minus_fix()` is tested directly on a plain symbol, a

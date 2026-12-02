@@ -562,11 +562,13 @@ is_eml_expr <- function(x) {
     # deparse() throws on a symbol with invalid encoding anywhere in the
     # node; show that symbol's bytes as <xx> instead. The copy recurses,
     # so a deep enough node overflows the stack, and the placeholder below
-    # stays the last resort.
-    text_lines <- tryCatch(
-      .deparse_or_null(.with_valid_names(x)),
-      error = function(e) NULL
-    )
+    # stays the last resort. The copy is built here, before deparse():
+    # passed as an argument, it would be evaluated lazily inside
+    # .deparse_or_null()'s own tryCatch, and this guard would never run.
+    readable_node <- tryCatch(.with_valid_names(x), error = function(e) NULL)
+    if (!is.null(readable_node)) {
+      text_lines <- .deparse_or_null(readable_node)
+    }
   }
   if (is.null(text_lines)) {
     return("<cannot be deparsed: invalid character encoding>")

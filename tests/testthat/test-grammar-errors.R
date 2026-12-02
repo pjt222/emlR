@@ -23,8 +23,9 @@ valid_inputs <- list(
   1, 0 + 1i, -Inf, quote(x),
   quote(eml(1, x)), quote(eml(-1, x)), quote(eml(+1, x)),
   quote(eml(x, -2.5)), tree_ln("x"), tree_sin("x"),
-  # Names that are all empty strings are positional in effect.
-  stats::setNames(quote(eml(1, x)), c("", "", ""))
+  # A tag on the head slot is not an argument name: the arguments are
+  # still positional, and eval and bytecode agree on it.
+  stats::setNames(quote(eml(1, x)), c("h", "", ""))
 )
 
 invalid_inputs <- list(
@@ -336,6 +337,12 @@ test_that("eml() nodes with named or missing arguments are rejected", {
   # The positional form of the same node stays valid, and both
   # evaluators agree on it.
   positional <- quote(eml(0, 2))
+  head_tagged <- stats::setNames(quote(eml(1, x)), c("h", "", ""))
+  expect_equal(
+    run_bytecode(compile_eml(head_tagged), list(x = 2)),
+    eml_eval(head_tagged, list(x = 2)),
+    tolerance = 1e-12
+  )
   expect_equal(
     run_bytecode(compile_eml(positional)), eml_eval(positional),
     tolerance = 1e-12

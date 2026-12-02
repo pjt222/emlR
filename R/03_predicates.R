@@ -103,7 +103,9 @@ is_eml_expr <- function(x) {
 # a local variable makes R signal "argument is missing" on first use.
 .is_eml_node <- function(x) {
   is_eml_call(x) &&
-    (is.null(names(x)) || !any(nzchar(names(x)))) &&
+    # names(x)[1] tags the head slot (only names<- or structure() can
+    # set it); it does not name an argument, so only [-1] counts.
+    !any(nzchar(names(x)[-1L])) &&
     !identical(x[[2L]], quote(expr = )) &&
     !identical(x[[3L]], quote(expr = ))
 }

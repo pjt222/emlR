@@ -20,8 +20,11 @@
 #' minus is accepted only on a literal (`-1`). `eml(-x, 1)` is an error,
 #' because `-x` is base-R negation, not an EML node. Write the negation
 #' inside the grammar with [tree_minus()] instead:
-#' `eml_node(tree_minus("x"), 1)`. A rejected `expr` raises an error that
-#' names the first offending subexpression and how to fix it. [eml_K()],
+#' `eml_node(tree_minus("x"), 1)`. Note that [tree_minus()] is the
+#' catalog construction `0 - log(exp(x))`, which equals `-x` only where
+#' `log(exp(x)) = x`; for an exact value, bind the negated value as a
+#' variable instead. A rejected `expr` raises an error that names the
+#' first offending subexpression and, where one exists, a fix. [eml_K()],
 #' [eml_depth()], [eml_rpn()], [eml_leafcount()] and [compile_eml()]
 #' report violations the same way.
 #'
@@ -63,11 +66,12 @@ eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
   # base-R function (system, source, file, ...) that an adversarial
   # call head could otherwise reach.
   #
-  # Unary +/- and parens are injected explicitly because R parses
-  # source-level negative literals (`-1`) as `call("-", 1)`, and
-  # parenthesised expressions as calls to `(`. The is_eml_expr guard
-  # already constrains call heads to the safe set; these injections
-  # let the legitimate ones evaluate.
+  # Unary +/- are injected because R parses source-level negative
+  # literals (`-1`) as `call("-", 1)`, which the guard accepts as a
+  # signed literal. `(` is injected too, but the is_eml_expr guard
+  # currently rejects every `(` call, so that binding is unreachable;
+  # it is kept pending a decision on whether parenthesised input should
+  # be accepted.
   env <- list2env(c(
     list(
       eml = eml,

@@ -96,6 +96,9 @@ eval(expr, env)
 ```
 
 The empty parent keeps base R (`system`, `source`, ...) out of reach.
+The `(` binding is currently unreachable, because `is_eml_expr()`
+rejects every `(` call. Whether parenthesised input should be accepted
+is an open decision.
 Returns complex unless
 `real = TRUE`, in which case it returns `Re(eval(expr, env))` after the
 imag-residue check.
@@ -103,12 +106,25 @@ imag-residue check.
 **Grammar errors.** `eml_eval()`, `compile_eml()`, `eml_K()`,
 `eml_depth()`, `eml_rpn()` and `eml_leafcount()` all reject a non-EML
 input the same way. The error names the caller, the first offending
-subexpression (pre-order, left to right), and a targeted reason. For
-example, unary minus on a non-literal suggests `tree_minus(quote(<operand>))`,
-a malformed `eml()` call reports its argument count, and any other call
-points to `eml_catalog()`. The reason is computed only after the
-rejection, by an internal diagnoser that mirrors `is_eml_expr()`, and it
-only deparses the node; it never evaluates it.
+subexpression (pre-order, left to right), and a targeted reason with a
+fix where one exists. For example:
+
+- Unary minus on a non-literal suggests `tree_minus(quote(<operand>))`.
+  The operand is spliced in only when it is valid EML and its deparse
+  fits on one line and parses back. The message also says that
+  `tree_minus()` equals `-x` only where `log(exp(x)) = x`, and gives the
+  exact route of binding the negated value as a variable.
+- A malformed `eml()` call reports its argument count.
+- A base-R arithmetic or elementary head (`+`, `log`, `sin`, ...) names
+  its `tree_*` constructor, matched on head and argument count. Other
+  heads point to `eml_catalog()`.
+- A string is pointed to `str2lang()` or `eml_var()`, and an expression
+  vector to its element.
+
+One internal walker encodes the grammar: `is_eml_expr()` is defined by
+it, and the error path reuses it to find the offending node. The reason
+text is built only after a rejection. It only deparses the node, and
+never evaluates it.
 
 Vectorised input values are supported: if `vars$x` is a numeric vector,
 the result is a complex vector of the same length, by virtue of `exp` and

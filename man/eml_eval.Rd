@@ -35,8 +35,11 @@ calls, variable names, and single numeric/complex literals. A unary
 minus is accepted only on a literal (\code{-1}). \code{eml(-x, 1)} is an error,
 because \code{-x} is base-R negation, not an EML node. Write the negation
 inside the grammar with \code{\link[=tree_minus]{tree_minus()}} instead:
-\code{eml_node(tree_minus("x"), 1)}. A rejected \code{expr} raises an error that
-names the first offending subexpression and how to fix it. \code{\link[=eml_K]{eml_K()}},
+\code{eml_node(tree_minus("x"), 1)}. Note that \code{\link[=tree_minus]{tree_minus()}} is the
+catalog construction \code{0 - log(exp(x))}, which equals \code{-x} only where
+\code{log(exp(x)) = x}; for an exact value, bind the negated value as a
+variable instead. A rejected \code{expr} raises an error that names the
+first offending subexpression and, where one exists, a fix. \code{\link[=eml_K]{eml_K()}},
 \code{\link[=eml_depth]{eml_depth()}}, \code{\link[=eml_rpn]{eml_rpn()}}, \code{\link[=eml_leafcount]{eml_leafcount()}} and \code{\link[=compile_eml]{compile_eml()}}
 report violations the same way.
 }

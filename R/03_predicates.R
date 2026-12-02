@@ -8,12 +8,21 @@
 #' nested ones). Returns FALSE for arbitrary calls — `quote(x + y)` is
 #' not an EML expression.
 #'
+#' A unary `-` or `+` is accepted only on a numeric/complex literal,
+#' because R parses the source literal `-1` as `call("-", 1)`. On a name
+#' or a call (`-x`, `-eml(1, x)`) it is base-R negation, not an EML node,
+#' so the result is FALSE. Functions that require an EML expression
+#' ([eml_eval()], [compile_eml()], [eml_K()] and the other inspectors)
+#' report a rejected input by naming its first offending subexpression.
+#'
 #' @param x object to test.
 #' @return Logical scalar.
 #' @examples
 #' is_eml_expr(1)
 #' is_eml_expr(quote(x))
 #' is_eml_expr(quote(eml(1, x)))
+#' is_eml_expr(quote(eml(-1, x))) # TRUE: signed literal
+#' is_eml_expr(quote(eml(-x, 1))) # FALSE: base-R negation
 #' is_eml_expr(quote(x + y)) # FALSE
 #' @family eml_predicates
 #' @export

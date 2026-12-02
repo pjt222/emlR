@@ -411,9 +411,13 @@ is_eml_expr <- function(x) {
 # A copy-pasteable `tree_minus(quote(<operand>))`, or NULL when none can
 # be offered: the operand is not valid EML (the fix would be rejected
 # too), its deparse does not fit one short line (truncating it would
-# break the code), or the text does not parse back to a valid tree.
+# break the code), or the text does not parse back to a valid tree. The
+# gate stops at the `-` without descending, so this is the first walk of
+# the operand; one too deep for the walker overflows the stack (depth
+# 6000 does), and that counts as no fix rather than leaking the error.
 .tree_minus_fix <- function(operand) {
-  if (!is_eml_expr(operand)) {
+  operand_is_eml <- tryCatch(is_eml_expr(operand), error = function(e) FALSE)
+  if (!operand_is_eml) {
     return(NULL)
   }
   operand_text <- .deparse_for_hint(operand)

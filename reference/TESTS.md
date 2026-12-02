@@ -386,6 +386,10 @@ Plus:
   `-`, the call head, or a leaf two levels down. At depth 6000 the
   re-encoding overflows and the line falls back to the
   `<cannot be deparsed ...>` placeholder (skipped on CRAN).
+- **Deep operand:** for `eml(-T, 1)` with a valid `T` of depth 6000,
+  `eml_K` and `eml_eval` raise the shared message and withhold the
+  `tree_minus()` fix, instead of the walker's raw "node stack overflow"
+  (skipped on CRAN).
 
 ---
 

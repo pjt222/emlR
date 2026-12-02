@@ -536,6 +536,27 @@ test_that("a name with invalid encoding still gets the shared message", {
   }
 })
 
+test_that("a negated operand too deep for the walker keeps the shared message", {
+  # The gate rejects eml(-T, 1) at the `-` without descending into T, but
+  # the tree_minus() fix checks T with the recursive walker, which
+  # overflows at depth 6000. The fix is withheld instead.
+  skip_on_cran()
+  deep_tree <- quote(x)
+  for (i in seq_len(6000L)) {
+    deep_tree <- call("eml", deep_tree, 1)
+  }
+  deep_input <- call("eml", call("-", deep_tree), 1)
+  for (message_text in list(
+    grammar_error_message(eml_K(deep_input)),
+    grammar_error_message(eml_eval(deep_input))
+  )) {
+    expect_match(message_text, "`expr` is not an EML expression.",
+      fixed = TRUE
+    )
+    expect_match(message_text, "with tree_minus().", fixed = TRUE)
+  }
+})
+
 test_that("a node too deep to re-encode falls back to the placeholder", {
   # Re-encoding recurses; at depth 6000 it overflows, and the error path
   # must still raise the shared message rather than the overflow.

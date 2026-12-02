@@ -174,6 +174,33 @@ test_that("the tree_minus hint states where it is exact, and the exact route", {
   )
 })
 
+test_that("a sign on a bracketed or signed literal asks for one literal", {
+  # These denote constants, so the fix is a signed literal, not a new
+  # variable or tree_minus().
+  bracketed_inputs <- list(
+    quote(eml(-(1), 1)), quote(eml(-(-1), 1)), quote(eml(+(1), 1))
+  )
+  for (input in bracketed_inputs) {
+    message_text <- grammar_error_message(eml_eval(input))
+    expect_match(message_text,
+      "Parentheses are not part of the EML grammar, even around a literal",
+      fixed = TRUE
+    )
+    expect_false(grepl("tree_minus", message_text, fixed = TRUE))
+  }
+  message_text <- grammar_error_message(eml_eval(quote(eml(--1, 1))))
+  expect_match(message_text, "A literal takes one sign at most", fixed = TRUE)
+  expect_false(grepl("tree_minus", message_text, fixed = TRUE))
+  # The folded forms the messages name are valid.
+  expect_true(is_eml_expr(quote(eml(-1, 1))))
+  expect_true(is_eml_expr(quote(eml(1, 1))))
+  # A bracketed non-literal is still a negation.
+  expect_match(
+    grammar_error_message(eml_eval(quote(eml(-(x + 1), 1)))),
+    "with tree_minus().", fixed = TRUE
+  )
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

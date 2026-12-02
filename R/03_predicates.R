@@ -319,6 +319,28 @@ is_eml_expr <- function(x) {
 # Unary +/- reaches here only on a non-literal operand (a signed literal
 # is valid and never diagnosed).
 .eml_unary_violation_reason <- function(sign_name, operand) {
+  # A sign on a bracketed or already-signed literal, as in -(1), -(-1)
+  # or --1, denotes a constant: the fix is one signed literal, not a new
+  # variable or tree_minus(). Only literals are caught here; -(x + 1)
+  # stays a negation.
+  inner_operand <- operand
+  while (is.call(inner_operand) && length(inner_operand) == 2L &&
+    identical(inner_operand[[1L]], as.name("("))) {
+    inner_operand <- inner_operand[[2L]]
+  }
+  if (is_eml_const(inner_operand) || .is_signed_literal(inner_operand)) {
+    if (!identical(inner_operand, operand)) {
+      return(paste0(
+        "Parentheses are not part of the EML grammar, even around a ",
+        "literal; fold the signs into one signed literal, e.g. -1 for ",
+        "-(1) and 1 for -(-1)."
+      ))
+    }
+    return(paste0(
+      "A literal takes one sign at most; fold the signs into one signed ",
+      "literal, e.g. 1 for --1 and -1 for -+1."
+    ))
+  }
   if (identical(sign_name, "+")) {
     return(paste0(
       "Unary `+` is accepted only on a numeric literal such as `+1`; ",

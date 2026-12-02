@@ -523,6 +523,12 @@ test_that("format characters are escaped in the message, never spliced", {
     paste0("Calls to `", strrep("<U+200B>", 7), "...` are not"),
     fixed = TRUE
   )
+  # The offending line too: the opening backtick and seven whole escapes
+  # fit in 60 characters, then the marker.
+  expect_identical(
+    strsplit(wide_message, "\n", fixed = TRUE)[[1L]][[2L]],
+    paste0("Offending subexpression: `", strrep("<U+200B>", 7), " ...")
+  )
 
   # The exact route has no parse-back check of its own, so only the
   # format-character check keeps the override out of it.

@@ -149,16 +149,23 @@ test_that("the tree_minus hint states where it is exact, and the exact route", {
   # tree_minus(x) = 0 - log(exp(x)) is not exact negation; the message
   # must not recommend it unqualified. Pin the caveat, and the values it
   # describes, so the text cannot drift from the behaviour.
-  for (input in list(quote(eml(-x, 1)), quote(eml(-(x + 1), 1)))) {
-    message_text <- grammar_error_message(eml_eval(input))
+  exact_routes <- list(
+    list(input = quote(eml(-x, 1)), route = "vars = list(neg_x = -x)"),
+    list(
+      input = quote(eml(-(x + 1), 1)),
+      route = "vars = list(neg_value = -(x + 1))"
+    )
+  )
+  for (case in exact_routes) {
+    message_text <- grammar_error_message(eml_eval(case$input))
     expect_match(message_text, "equals -x only where log(exp(x)) = x",
       fixed = TRUE
     )
-    expect_match(message_text, "vars = list(neg_x = -x)", fixed = TRUE)
+    expect_match(message_text, case$route, fixed = TRUE)
     # The exact route leads; tree_minus() is the second, qualified offer,
     # in both the spliced and the unspliced message.
     expect_lt(
-      regexpr("vars = list(neg_x = -x)", message_text, fixed = TRUE),
+      regexpr(case$route, message_text, fixed = TRUE),
       regexpr("tree_minus(", message_text, fixed = TRUE)
     )
   }
@@ -172,6 +179,64 @@ test_that("the tree_minus hint states where it is exact, and the exact route", {
   expect_equal(
     eml_eval(quote(eml(neg_x, 1)), list(neg_x = -1e-20)), exp(-1e-20) + 0i
   )
+})
+
+test_that("the exact route names the user's own operand", {
+  # The operand is in the right slot, and the variable is named after it
+  # (neg_<name>), so it cannot clash with the user's own neg_x.
+  message_text <- grammar_error_message(eml_eval(quote(eml(1, -y))))
+  expect_match(message_text,
+    "bind -y as a new variable and use it in place of -y", fixed = TRUE
+  )
+  expect_match(message_text, "vars = list(neg_y = -y)", fixed = TRUE)
+  expect_match(message_text, "tree_minus(quote(y))", fixed = TRUE)
+  expect_false(grepl("eml(neg_x, 1)", message_text, fixed = TRUE))
+  expect_match(
+    grammar_error_message(eml_eval(quote(eml(-neg_x, 1)))),
+    "vars = list(neg_neg_x = -neg_x)", fixed = TRUE
+  )
+  # A name that would not make a syntactic variable gets neg_value.
+  expect_match(
+    grammar_error_message(eml_eval(call(
+      "eml", call("-", as.name("my var")), 1
+    ))),
+    "vars = list(neg_value = -`my var`)", fixed = TRUE
+  )
+  # Following the route gives the exact value: eml(1, -y) at y = -2.
+  expect_equal(
+    eml_eval(quote(eml(1, neg_y)), list(neg_y = 2)), exp(1) - log(2) + 0i
+  )
+  # Too long to quote: the advice is given without code.
+  long_message <- grammar_error_message(eml_eval(call(
+    "eml", call("-", tree_sin("x")), 1
+  )))
+  expect_match(long_message,
+    "replace the negation with a new variable bound to its value through vars",
+    fixed = TRUE
+  )
+})
+
+test_that("evaluators lead with the exact route; inspectors offer tree_minus", {
+  # compile_eml() output is evaluated by run_bytecode(bc, vars), so it gets
+  # the evaluators' message. The inspectors never evaluate the tree: a
+  # route through vars would mean nothing there.
+  input <- quote(eml(-x, 1))
+  for (evaluator in list(eml_eval, compile_eml)) {
+    message_text <- grammar_error_message(evaluator(input))
+    expect_match(message_text, "vars = list(neg_x = -x)", fixed = TRUE)
+  }
+  for (inspector in list(eml_K, eml_depth, eml_rpn, eml_leafcount)) {
+    message_text <- grammar_error_message(inspector(input))
+    expect_match(message_text,
+      "Write the negation inside the grammar as tree_minus(quote(x)).",
+      fixed = TRUE
+    )
+    expect_match(message_text, "equals -x only where log(exp(x)) = x",
+      fixed = TRUE
+    )
+    expect_false(grepl("vars", message_text, fixed = TRUE))
+    expect_false(grepl("exact value", message_text, fixed = TRUE))
+  }
 })
 
 test_that("a sign on a bracketed or signed literal asks for one literal", {

@@ -302,6 +302,11 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(-x, 1)`, caveat           | `equals -x only where log(exp(x)) = x`                |
 | `eml(-x, 1)`, exact route      | `vars = list(neg_x = -x)`                             |
 | `eml(-x, 1)`, `eml(-(x+1), 1)` | exact route before `tree_minus(`                      |
+| `eml(1, -y)`                   | `bind -y as a new variable`, `vars = list(neg_y = -y)` |
+| `eml(-neg_x, 1)`               | `vars = list(neg_neg_x = -neg_x)`                     |
+| ``eml(-`my var`, 1)``, `eml(-(x + 1), 1)` | `neg_value` as the variable name           |
+| `eml(-x, 1)` via the 4 inspectors | `tree_minus(quote(x))` and caveat; no `vars`, no exact route |
+| `eml(-x, 1)` via `compile_eml` | `vars = list(neg_x = -x)`                             |
 | ``eml(-`my var`, 1)``          | ``tree_minus(quote(`my var`))`` (backticks kept)      |
 | `eml(-(x + 1), 1)`             | `with tree_minus().` (no spliced fix)                 |
 | `eml(-tree_sin(x), 1)`         | `with tree_minus().` (too long to splice)             |

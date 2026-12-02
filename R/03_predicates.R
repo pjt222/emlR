@@ -124,10 +124,12 @@ is_eml_expr <- function(x) {
 }
 
 # Why a single node is outside the grammar, phrased as a fix where one
-# exists. Message text stays ASCII for R CMD check.
-.eml_violation_reason <- function(x) {
+# exists. Message text stays ASCII for R CMD check. `evaluates` is FALSE
+# for the inspectors, which never evaluate the tree, so a fix that
+# routes a value through `vars` would mean nothing to them.
+.eml_violation_reason <- function(x, evaluates = TRUE) {
   if (is.call(x)) {
-    return(.eml_call_violation_reason(x))
+    return(.eml_call_violation_reason(x, evaluates))
   }
   if (is.expression(x)) {
     # parse(text = ...) returns an expression vector, the most common way
@@ -197,7 +199,7 @@ is_eml_expr <- function(x) {
   )
 }
 
-.eml_call_violation_reason <- function(x) {
+.eml_call_violation_reason <- function(x, evaluates = TRUE) {
   call_head <- x[[1L]]
   n_args <- length(x) - 1L
   if (!is.name(call_head)) {
@@ -224,7 +226,7 @@ is_eml_expr <- function(x) {
     return(.eml_malformed_node_reason(x, n_args))
   }
   if (head_name %in% c("-", "+") && n_args == 1L) {
-    return(.eml_unary_violation_reason(head_name, x[[2L]]))
+    return(.eml_unary_violation_reason(head_name, x[[2L]], evaluates))
   }
   if (identical(head_name, "(")) {
     return("Parentheses are not part of the EML grammar; drop them.")
@@ -318,7 +320,8 @@ is_eml_expr <- function(x) {
 
 # Unary +/- reaches here only on a non-literal operand (a signed literal
 # is valid and never diagnosed).
-.eml_unary_violation_reason <- function(sign_name, operand) {
+.eml_unary_violation_reason <- function(sign_name, operand,
+                                        evaluates = TRUE) {
   # A sign on a bracketed or already-signed literal, as in -(1), -(-1)
   # or --1, denotes a constant: the fix is one signed literal, not a new
   # variable or tree_minus(). Only literals are caught here; -(x + 1)
@@ -354,13 +357,8 @@ is_eml_expr <- function(x) {
   # tree_minus() is the catalog's 0 - log(exp(x)), not exact negation, so
   # recommending it first, or without its domain, would trade an error
   # for a silently wrong value (measured: tree_minus(1e-20) = 0,
-  # tree_minus(710) = -Inf, tree_minus(4i) = 2.283i). Lead with the exact
-  # route; offer tree_minus() second, for a tree that must stay pure EML
-  # in the original operand, and say where it holds.
-  exact_text <- paste0(
-    "For an exact value, replace the negation with a new variable and ",
-    "bind it, e.g. eml(neg_x, 1) with vars = list(neg_x = -x)."
-  )
+  # tree_minus(710) = -Inf, tree_minus(4i) = 2.283i). Always say where it
+  # holds.
   caveat_text <- paste0(
     "tree_minus() is the catalog construction 0 - log(exp(x)), so it ",
     "equals -x only where log(exp(x)) = x: it loses precision for tiny ",
@@ -368,16 +366,54 @@ is_eml_expr <- function(x) {
     "Im(x) into (-pi, pi]."
   )
   fix_text <- .tree_minus_fix(operand)
-  if (!is.null(fix_text)) {
-    return(sprintf(
-      "%s %s To keep the tree pure EML instead, write %s. %s",
-      message_text, exact_text, fix_text, caveat_text
+  if (!evaluates) {
+    # The inspectors measure the tree and never evaluate it, so a route
+    # through `vars` means nothing there, and binding a variable would
+    # change what they measure (eml_K of eml(neg_x, 1) is 3, of
+    # eml_node(tree_minus("x"), 1) is 19). Offer only the construction.
+    tree_text <- if (is.null(fix_text)) {
+      "Build the negation inside the grammar with tree_minus()."
+    } else {
+      sprintf("Write the negation inside the grammar as %s.", fix_text)
+    }
+    return(paste(message_text, tree_text, caveat_text))
+  }
+  # The evaluators lead with the exact route; tree_minus() comes second,
+  # for a tree that must stay pure EML in the original operand.
+  tree_text <- if (is.null(fix_text)) {
+    "To keep the tree pure EML instead, build the negation with tree_minus()."
+  } else {
+    sprintf("To keep the tree pure EML instead, write %s.", fix_text)
+  }
+  paste(message_text, .exact_route_text(operand), tree_text, caveat_text)
+}
+
+# The exact alternative to a negation, phrased with the user's own
+# operand: bind the negated value as a new variable through `vars`
+# (eml_eval() and run_bytecode() both take it). The variable is named
+# after a plain symbol operand, else neg_value. Without a short one-line
+# deparse, the advice is given without code.
+.exact_route_text <- function(operand) {
+  negation_text <- .deparse_for_hint(call("-", operand))
+  if (is.null(negation_text)) {
+    return(paste0(
+      "For an exact value, replace the negation with a new variable ",
+      "bound to its value through vars."
     ))
   }
-  paste(
-    message_text, exact_text,
-    "To keep the tree pure EML instead, build the negation with tree_minus().",
-    caveat_text
+  variable_name <- "neg_value"
+  if (is.name(operand)) {
+    candidate_name <- paste0("neg_", .valid_text(as.character(operand)))
+    if (identical(make.names(candidate_name), candidate_name)) {
+      variable_name <- candidate_name
+    }
+  }
+  sprintf(
+    paste0(
+      "For an exact value, bind %s as a new variable and use it in place ",
+      "of %s, e.g. vars = list(%s = %s)."
+    ),
+    negation_text, negation_text, variable_name, negation_text
   )
 }
 
@@ -462,7 +498,10 @@ is_eml_expr <- function(x) {
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),
     paste("Offending subexpression:", .deparse_short(violation$node)),
-    .eml_violation_reason(violation$node)
+    .eml_violation_reason(
+      violation$node,
+      evaluates = caller %in% c("eml_eval", "compile_eml")
+    )
   )
   is_unary_sign <- is.call(expr) && length(expr) == 2L &&
     is.name(expr[[1L]]) && as.character(expr[[1L]]) %in% c("-", "+")

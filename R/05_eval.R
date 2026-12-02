@@ -25,9 +25,11 @@
 #' `eml_node(tree_minus("x"), 1)`. [tree_minus()] is the catalog
 #' construction `0 - log(exp(x))`, which equals `-x` only where
 #' `log(exp(x)) = x`. A rejected `expr` raises an error that names the
-#' first offending subexpression and, where one exists, a fix. [eml_K()],
-#' [eml_depth()], [eml_rpn()], [eml_leafcount()] and [compile_eml()]
-#' report violations the same way.
+#' first offending subexpression and, where one exists, a fix.
+#' [compile_eml()], [eml_K()], [eml_depth()], [eml_rpn()] and
+#' [eml_leafcount()] report violations in the same format. The four
+#' inspectors never evaluate the tree, so for a unary minus they offer
+#' only [tree_minus()].
 #'
 #' @param expr an EML expression.
 #' @param vars named list of variable bindings, e.g. `list(x = 2)`.

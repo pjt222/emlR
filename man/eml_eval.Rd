@@ -40,9 +40,11 @@ pure EML in \code{x}, write the negation with \code{\link[=tree_minus]{tree_minu
 \code{eml_node(tree_minus("x"), 1)}. \code{\link[=tree_minus]{tree_minus()}} is the catalog
 construction \code{0 - log(exp(x))}, which equals \code{-x} only where
 \code{log(exp(x)) = x}. A rejected \code{expr} raises an error that names the
-first offending subexpression and, where one exists, a fix. \code{\link[=eml_K]{eml_K()}},
-\code{\link[=eml_depth]{eml_depth()}}, \code{\link[=eml_rpn]{eml_rpn()}}, \code{\link[=eml_leafcount]{eml_leafcount()}} and \code{\link[=compile_eml]{compile_eml()}}
-report violations the same way.
+first offending subexpression and, where one exists, a fix.
+\code{\link[=compile_eml]{compile_eml()}}, \code{\link[=eml_K]{eml_K()}}, \code{\link[=eml_depth]{eml_depth()}}, \code{\link[=eml_rpn]{eml_rpn()}} and
+\code{\link[=eml_leafcount]{eml_leafcount()}} report violations in the same format. The four
+inspectors never evaluate the tree, so for a unary minus they offer
+only \code{\link[=tree_minus]{tree_minus()}}.
 }
 \examples{
 # exp(2)

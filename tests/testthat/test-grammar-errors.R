@@ -243,8 +243,10 @@ test_that("evaluators lead with the exact route; inspectors offer tree_minus", {
 test_that("a sign on a bracketed or signed literal asks for one literal", {
   # These denote constants, so the fix is a signed literal, not a new
   # variable or tree_minus().
+  # The parentheses and signs are unwrapped at any depth.
   bracketed_inputs <- list(
-    quote(eml(-(1), 1)), quote(eml(-(-1), 1)), quote(eml(+(1), 1))
+    quote(eml(-(1), 1)), quote(eml(-(-1), 1)), quote(eml(+(1), 1)),
+    quote(eml(-((1)), 1)), quote(eml(-(-(1)), 1)), quote(eml(-(+(1)), 1))
   )
   for (input in bracketed_inputs) {
     message_text <- grammar_error_message(eml_eval(input))
@@ -254,9 +256,13 @@ test_that("a sign on a bracketed or signed literal asks for one literal", {
     )
     expect_false(grepl("tree_minus", message_text, fixed = TRUE))
   }
-  message_text <- grammar_error_message(eml_eval(quote(eml(--1, 1))))
-  expect_match(message_text, "A literal takes one sign at most", fixed = TRUE)
-  expect_false(grepl("tree_minus", message_text, fixed = TRUE))
+  for (input in list(quote(eml(--1, 1)), quote(eml(---1, 1)))) {
+    message_text <- grammar_error_message(eml_eval(input))
+    expect_match(message_text, "A literal takes one sign at most",
+      fixed = TRUE
+    )
+    expect_false(grepl("tree_minus", message_text, fixed = TRUE))
+  }
   # The folded forms the messages name are valid.
   expect_true(is_eml_expr(quote(eml(-1, 1))))
   expect_true(is_eml_expr(quote(eml(1, 1))))

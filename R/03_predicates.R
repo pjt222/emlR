@@ -313,17 +313,23 @@ is_eml_expr <- function(x) {
 # is valid and never diagnosed).
 .eml_unary_violation_reason <- function(sign_name, operand,
                                         evaluates = TRUE) {
-  # A sign on a bracketed or already-signed literal, as in -(1), -(-1)
-  # or --1, denotes a constant: the fix is one signed literal, not a new
-  # variable or tree_minus(). Only literals are caught here; -(x + 1)
-  # stays a negation.
-  inner_operand <- operand
-  while (is.call(inner_operand) && length(inner_operand) == 2L &&
-    identical(inner_operand[[1L]], as.name("("))) {
-    inner_operand <- inner_operand[[2L]]
+  # A sign on a literal reached through any mix of parentheses and
+  # further signs, as in -(1), -(-1), --1, ---1 or -(-(1)), denotes a
+  # constant: the fix is one signed literal, not a new variable or
+  # tree_minus(). Only literals are caught here; -(x + 1) stays a
+  # negation.
+  literal_operand <- operand
+  saw_parentheses <- FALSE
+  while (is.call(literal_operand) && length(literal_operand) == 2L &&
+    (identical(literal_operand[[1L]], as.name("(")) ||
+      identical(literal_operand[[1L]], as.name("-")) ||
+      identical(literal_operand[[1L]], as.name("+")))) {
+    saw_parentheses <- saw_parentheses ||
+      identical(literal_operand[[1L]], as.name("("))
+    literal_operand <- literal_operand[[2L]]
   }
-  if (is_eml_const(inner_operand) || .is_signed_literal(inner_operand)) {
-    if (!identical(inner_operand, operand)) {
+  if (is_eml_const(literal_operand)) {
+    if (saw_parentheses) {
       return(paste0(
         "Parentheses are not part of the EML grammar, even around a ",
         "literal; fold the signs into one signed literal, e.g. -1 for ",

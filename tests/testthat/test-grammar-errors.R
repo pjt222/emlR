@@ -129,6 +129,29 @@ test_that("a non-syntactic or long operand still gets a usable message", {
   expect_match(offending_line(long_message), " ...$")
 })
 
+test_that("the tree_minus hint states where it is exact, and the exact route", {
+  # tree_minus(x) = 0 - log(exp(x)) is not exact negation; the message
+  # must not recommend it unqualified. Pin the caveat, and the values it
+  # describes, so the text cannot drift from the behaviour.
+  for (input in list(quote(eml(-x, 1)), quote(eml(-(x + 1), 1)))) {
+    message_text <- grammar_error_message(eml_eval(input))
+    expect_match(message_text, "equals -x only where log(exp(x)) = x",
+      fixed = TRUE
+    )
+    expect_match(message_text, "vars = list(neg_x = -x)", fixed = TRUE)
+  }
+  tm <- tree_minus("x")
+  expect_equal(eml_eval(tm, list(x = 1e-20)), 0 + 0i) # tiny |x|: lost
+  expect_equal(Re(eml_eval(tm, list(x = 710))), -Inf) # overflow
+  expect_equal(Re(eml_eval(tm, list(x = -800))), Inf) # underflow
+  # log(exp(4i)) wraps to (4 - 2*pi)i, so the "negation" is (2*pi - 4)i.
+  expect_equal(Im(eml_eval(tm, list(x = 4i))), 2 * pi - 4)
+  # The exact route in the message gives exactly exp(-x).
+  expect_equal(
+    eml_eval(quote(eml(neg_x, 1)), list(neg_x = -1e-20)), exp(-1e-20) + 0i
+  )
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

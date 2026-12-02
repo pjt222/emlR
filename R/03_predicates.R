@@ -201,11 +201,29 @@ is_eml_expr <- function(x) {
     "Unary `-` is accepted only on a numeric literal such as `-1`; ",
     "on anything else it is base-R negation, not an EML node."
   )
+  # tree_minus() is the catalog's 0 - log(exp(x)), not exact negation, so
+  # recommending it without its domain would trade an error for a
+  # silently wrong value (measured: tree_minus(1e-20) = 0,
+  # tree_minus(710) = -Inf, tree_minus(4i) = 2.283i). Say where it holds
+  # and give the exact route too.
+  caveat_text <- paste0(
+    "tree_minus() is the catalog construction 0 - log(exp(x)), so it ",
+    "equals -x only where log(exp(x)) = x: it loses precision for tiny ",
+    "|x|, fails for large |x| (exp() over- or underflows), and wraps ",
+    "Im(x) into (-pi, pi]. For an exact value, replace the negation with ",
+    "a new variable and bind it, e.g. eml(neg_x, 1) with ",
+    "vars = list(neg_x = -x)."
+  )
   fix_text <- .tree_minus_fix(operand)
   if (!is.null(fix_text)) {
-    return(sprintf("%s Write the negation as %s.", message_text, fix_text))
+    return(sprintf(
+      "%s Write the negation as %s. %s", message_text, fix_text, caveat_text
+    ))
   }
-  paste(message_text, "Build negation inside the grammar with tree_minus().")
+  paste(
+    message_text, "Build negation inside the grammar with tree_minus().",
+    caveat_text
+  )
 }
 
 # A copy-pasteable `tree_minus(quote(<operand>))`, or NULL when none can

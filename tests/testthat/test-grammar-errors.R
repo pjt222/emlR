@@ -580,7 +580,9 @@ test_that("a name with invalid encoding still gets the shared message", {
     "-`caf<e9>`" = call("eml", call("-", bad_name), 1),
     "`caf<e9>`(1)" = as.call(list(bad_name, 1)),
     "log(eml(eml(`caf<e9>`, 1), 1))" =
-      call("log", call("eml", call("eml", bad_name, 1), 1))
+      call("log", call("eml", call("eml", bad_name, 1), 1)),
+    "eml(`caf<e9>` = 1, 2)" =
+      `names<-`(call("eml", 1, 2), c("", "caf\xe9", ""))
   )
   for (expected_line in names(offending_lines)) {
     expect_match(

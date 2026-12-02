@@ -388,7 +388,8 @@ Plus:
 - **Invalid encoding** (UTF-8 locales only): a symbol with the byte
   `0xe9` keeps the shared message, and the offending line shows the
   node with that byte as `<e9>`, whether the symbol is the operand of
-  `-`, the call head, or a leaf two levels down. At depth 6000 the
+  `-`, the call head, a leaf two levels down, or an argument tag
+  (`` eml(`caf<e9>` = 1, 2) ``). At depth 6000 the
   re-encoding overflows and the line falls back to the
   `<cannot be deparsed ...>` placeholder (skipped on CRAN).
 - **Deep operand:** for `eml(-T, 1)` with a valid `T` of depth 6000,

@@ -533,15 +533,20 @@ is_eml_expr <- function(x) {
   paste0("`", label_text, "`")
 }
 
-# A copy of `x` with each symbol re-encoded by .valid_text(), so that
-# deparse() can show a node holding a symbol with invalid encoding.
-# Strings need no copy: deparse() escapes their invalid bytes itself.
-# A missing argument (the empty symbol) is left alone.
+# A copy of `x` with each symbol and argument tag re-encoded by
+# .valid_text(), so that deparse() can show a node holding one with
+# invalid encoding. Strings need no copy: deparse() escapes their invalid
+# bytes itself. A missing argument (the empty symbol) is left alone.
 .with_valid_names <- function(x) {
   if (is.name(x)) {
     return(as.name(.valid_text(as.character(x))))
   }
   if (is.call(x)) {
+    if (!is.null(names(x))) {
+      names(x) <- vapply(names(x), .valid_text, character(1L),
+        USE.NAMES = FALSE
+      )
+    }
     for (i in seq_along(x)) {
       if (!identical(x[[i]], quote(expr = )) &&
         (is.name(x[[i]]) || is.call(x[[i]]))) {

@@ -235,16 +235,64 @@ test_that("string and expression inputs get the fix that matches them", {
   expect_true(is_eml_expr(parse(text = "eml(x, 1)")[[1]]))
 })
 
+test_that("base-R heads point to the matching tree_* constructor", {
+  constructor_cases <- list(
+    list(quote(x + 1), "tree_add() builds"),
+    list(quote(x - y), "tree_sub() builds"),
+    list(quote(x^2), "tree_pow() builds"),
+    list(quote(log(x)), "tree_ln() builds"),
+    list(quote(sin(x)), "tree_sin() builds")
+  )
+  for (case in constructor_cases) {
+    expect_match(grammar_error_message(eml_K(case[[1L]])), case[[2L]],
+      fixed = TRUE, info = deparse(case[[1L]])
+    )
+  }
+  # Arity matters: two-argument log() and an unknown head get only the
+  # catalog pointer, never a wrong constructor.
+  for (input in list(quote(log(x, 2)), quote(tan(x)))) {
+    message_text <- grammar_error_message(eml_K(input))
+    expect_false(grepl("builds the catalog", message_text, fixed = TRUE),
+      info = deparse(input)
+    )
+    expect_match(message_text, "eml_catalog() lists EML constructions",
+      fixed = TRUE
+    )
+  }
+  # Every constructor in the table exists with the arity it is keyed on.
+  for (arity_name in names(.EML_CONSTRUCTORS)) {
+    expected_arity <- c(unary = 1L, binary = 2L)[[arity_name]]
+    for (constructor_name in .EML_CONSTRUCTORS[[arity_name]]) {
+      constructor <- get(constructor_name, mode = "function")
+      expect_length(formals(constructor), expected_arity)
+    }
+  }
+})
+
+test_that("odd head names stay bounded and keep the message format", {
+  long_head <- as.call(list(as.name(strrep("a", 5000)), 1))
+  long_message <- grammar_error_message(eml_K(long_head))
+  expect_lt(nchar(long_message), 600L)
+
+  newline_head <- as.call(list(as.name("a\nb"), 1))
+  newline_lines <- strsplit(
+    grammar_error_message(eml_K(newline_head)), "\n", fixed = TRUE
+  )[[1L]]
+  expect_length(newline_lines, 3L) # header, offending line, reason
+})
+
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {
   eval_hint <- "evaluate it with eval(expr, vars) instead"
   # Whole input is an ordinary R call: the user may want plain eval().
   expect_match(grammar_error_message(eml_eval(quote(x + y))), eval_hint,
     fixed = TRUE
   )
-  # Violation nested inside an eml() tree, a malformed eml(), and a
-  # parenthesised input all show EML intent: no eval() hint.
+  # Violation nested inside an eml() tree, a malformed eml(), a
+  # parenthesised input, and a top-level unary minus (whose message
+  # already gives the EML fix) all show EML intent: no eval() hint.
   for (input in list(
-    quote(eml(1, eml(x + 1, 1))), call("eml", 1, 2, 3), quote((eml(x, 1)))
+    quote(eml(1, eml(x + 1, 1))), call("eml", 1, 2, 3), quote((eml(x, 1))),
+    quote(-x), quote(+x)
   )) {
     expect_false(
       grepl(eval_hint, grammar_error_message(eml_eval(input)), fixed = TRUE),

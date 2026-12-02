@@ -177,15 +177,64 @@ is_eml_expr <- function(x) {
   if (identical(head_name, "(")) {
     return("Parentheses are not part of the EML grammar; drop them.")
   }
-  sprintf(
+  # Display through deparse, not the raw name: bounded in length, and a
+  # name holding a newline is escaped instead of breaking the format.
+  head_label <- .deparse_short(call_head)
+  if (!startsWith(head_label, "`")) {
+    head_label <- paste0("`", head_label, "`")
+  }
+  grammar_text <- sprintf(
     paste0(
-      "Calls to `%s` are not part of the EML grammar, which admits only ",
-      "eml(l, r) calls, variable names and single numeric/complex ",
-      "literals. eml_catalog() lists EML constructions of the arithmetic ",
-      "operators and the elementary functions."
+      "Calls to %s are not part of the EML grammar, which admits only ",
+      "eml(l, r) calls, variable names and single numeric/complex literals."
     ),
-    head_name
+    head_label
   )
+  constructor_name <- .eml_constructor_for(head_name, n_args)
+  if (!is.null(constructor_name)) {
+    return(sprintf(
+      paste0(
+        "%s %s() builds the catalog's EML construction of %s; ",
+        "eml_catalog() lists the others."
+      ),
+      grammar_text, constructor_name, head_label
+    ))
+  }
+  paste(
+    grammar_text,
+    paste0(
+      "eml_catalog() lists EML constructions of the arithmetic operators ",
+      "and the elementary functions."
+    )
+  )
+}
+
+# The tree_* constructor for a base-R head, keyed on name *and* argument
+# count: log(x, base) and unary `-` have no single-call counterpart and
+# must not map. A test checks every entry is an exported function of the
+# stated arity.
+.EML_CONSTRUCTORS <- list(
+  unary = c(
+    exp = "tree_exp", log = "tree_ln", sqrt = "tree_sqrt",
+    sin = "tree_sin", cos = "tree_cos"
+  ),
+  binary = c(
+    `+` = "tree_add", `-` = "tree_sub", `*` = "tree_mul",
+    `/` = "tree_div", `^` = "tree_pow"
+  )
+)
+
+.eml_constructor_for <- function(head_name, n_args) {
+  constructor_table <- if (n_args == 1L) {
+    .EML_CONSTRUCTORS$unary
+  } else if (n_args == 2L) {
+    .EML_CONSTRUCTORS$binary
+  }
+  if (is.null(constructor_table) ||
+    !head_name %in% names(constructor_table)) {
+    return(NULL)
+  }
+  constructor_table[[head_name]]
 }
 
 # Unary +/- reaches here only on a non-literal operand (a signed literal
@@ -271,10 +320,13 @@ is_eml_expr <- function(x) {
 }
 
 # Raise the "not an EML expression" error for `caller`, naming the first
-# offending subexpression and how to fix it. `eval_hint` adds the pointer
-# to base::eval() when the whole input is some other R call (eml_eval
-# only: there the user may have meant plain evaluation). It is withheld
-# for a malformed eml() or a parenthesised input, whose intent is EML.
+# offending subexpression and, where one exists, how to fix it.
+# `eval_hint` adds the pointer to base::eval() when the whole input is
+# some other R call (eml_eval only: there the user may have meant plain
+# evaluation). A call whose head is a name other than `eml` is never
+# descended into, so it is itself the offending node. The hint is
+# withheld where the intent is EML: a malformed eml(), a parenthesised
+# input, and unary +/- (whose message already gives the EML fix).
 .stop_not_eml <- function(caller, expr, eval_hint = FALSE) {
   # Callers reach here only after the same walker rejected `expr` (via
   # is_eml_expr(), or an inspector's fall-through on a node that is not a
@@ -285,8 +337,10 @@ is_eml_expr <- function(x) {
     paste("Offending subexpression:", .deparse_short(violation$node)),
     .eml_violation_reason(violation$node)
   )
-  if (eval_hint && is.call(expr) && identical(violation$node, expr) &&
-    is.name(expr[[1L]]) && !as.character(expr[[1L]]) %in% c("eml", "(")) {
+  is_unary_sign <- is.call(expr) && length(expr) == 2L &&
+    is.name(expr[[1L]]) && as.character(expr[[1L]]) %in% c("-", "+")
+  if (eval_hint && is.call(expr) && is.name(expr[[1L]]) &&
+    !as.character(expr[[1L]]) %in% c("eml", "(") && !is_unary_sign) {
     message_lines <- c(
       message_lines,
       paste0(

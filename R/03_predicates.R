@@ -109,12 +109,16 @@ is_eml_expr <- function(x) {
 # place: binding it to a local variable makes R signal "argument is
 # missing" on first use.
 .is_eml_node <- function(x) {
+  # Ordered for the common case, since every node of every gated tree
+  # passes through here: NULL names short-circuit the name check, and
+  # identical() runs only on a symbol, the one kind of child that can be
+  # the empty symbol.
   is_eml_call(x) &&
     # names(x)[1] tags the head slot (only names<- or structure() can
     # set it); it does not name an argument, so only [-1] counts.
-    !any(nzchar(names(x)[-1L])) &&
-    !identical(x[[2L]], quote(expr = )) &&
-    !identical(x[[3L]], quote(expr = ))
+    (is.null(names(x)) || !any(nzchar(names(x)[-1L]))) &&
+    !(is.name(x[[2L]]) && identical(x[[2L]], quote(expr = ))) &&
+    !(is.name(x[[3L]]) && identical(x[[3L]], quote(expr = )))
 }
 
 # Why a single node is outside the grammar, phrased as a fix where one

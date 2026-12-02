@@ -400,6 +400,15 @@ is_eml_expr <- function(x) {
 # deparse, the advice is given without code.
 .exact_route_text <- function(operand) {
   negation_text <- .deparse_for_hint(call("-", operand))
+  # deparse() writes some characters in a backticked name as \uXXXX,
+  # which the parser rejects ("\uxxxx sequences not supported inside
+  # backticks"; U+2028 does this). Code that does not parse is not
+  # offered. Parsing is the whole test: -(x + 1) parses back with an
+  # extra `(` node, so comparing trees would reject good code.
+  if (!is.null(negation_text) &&
+    is.null(tryCatch(str2lang(negation_text), error = function(e) NULL))) {
+    negation_text <- NULL
+  }
   if (is.null(negation_text)) {
     return(paste0(
       "For an exact value, replace the negation with a new variable ",

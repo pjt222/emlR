@@ -286,6 +286,22 @@ test_that("a negation in parentheses is advised on the inner operand", {
   )
 })
 
+test_that("the exact route offers only code that parses", {
+  # deparse() shows U+2028 in a backticked name as \u2028, which the
+  # parser rejects inside backticks.
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
+  separator_name <- as.name(paste0("a", intToUtf8(0x2028), "b"))
+  expect_error(str2lang(deparse(call("-", separator_name), backtick = TRUE)))
+  separator_message <- grammar_error_message(
+    eml_eval(call("eml", call("-", separator_name), 1))
+  )
+  expect_match(separator_message,
+    "replace the negation with a new variable bound to its value",
+    fixed = TRUE
+  )
+  expect_false(grepl("vars = list(", separator_message, fixed = TRUE))
+})
+
 test_that("a negated string gets no exact route", {
   # Binding -"a" would fail in R itself; tree_minus("a") still works.
   string_message <- grammar_error_message(

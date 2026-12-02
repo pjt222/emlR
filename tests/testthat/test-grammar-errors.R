@@ -205,10 +205,16 @@ test_that("the exact route names the user's own operand", {
     ))),
     "vars = list(neg_value = -`my var`)", fixed = TRUE
   )
-  # Following the route gives the exact value: eml(1, -y) at y = -2.
-  expect_equal(
-    eml_eval(quote(eml(1, neg_y)), list(neg_y = 2)), exp(1) - log(2) + 0i
+  # Following the route as the message words it gives the exact value of
+  # eml(1, -y) at y = -2: evaluate the message's own vars = list(...),
+  # and put the variable it names in place of -y.
+  vars_text <- regmatches(message_text,
+    regexpr("vars = list\\([^)]*\\)", message_text)
   )
+  route_vars <- eval(str2lang(sub("^vars = ", "", vars_text)), list(y = -2))
+  route_tree <- quote(eml(1, -y))
+  route_tree[[3L]] <- as.name(names(route_vars))
+  expect_equal(eml_eval(route_tree, route_vars), exp(1) - log(2) + 0i)
   # Too long to quote: the advice is given without code.
   long_message <- grammar_error_message(eml_eval(call(
     "eml", call("-", tree_sin("x")), 1

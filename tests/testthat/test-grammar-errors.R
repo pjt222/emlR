@@ -184,7 +184,9 @@ test_that("the tree_minus hint states where it is exact, and the exact route", {
 
 test_that("the exact route names the user's own operand", {
   # The operand is in the right slot, and the variable is named after it
-  # (neg_<name>), so it cannot clash with the user's own neg_x.
+  # (neg_<name>), so -neg_x gets neg_neg_x, not the neg_x it negates. The
+  # name is not checked against the rest of the tree: eml(-x, neg_x)
+  # still suggests neg_x, which the message words as an example only.
   message_text <- grammar_error_message(eml_eval(quote(eml(1, -y))))
   expect_match(message_text,
     "bind -y as a new variable and use it in place of -y", fixed = TRUE

@@ -23,8 +23,10 @@ because R parses the source literal \code{-1} as \code{call("-", 1)}. On a name
 or a call (\code{-x}, \code{-eml(1, x)}) it is base-R negation, not an EML node,
 so the result is FALSE. An \code{eml()} node needs exactly two positional
 arguments: \code{eml(x, )} and named forms such as \code{eml(y = 2, x = 0)} are
-FALSE, because evaluation by name and the positional bytecode would
-disagree on them. Functions that require an EML expression
+FALSE. \code{\link[=eml_eval]{eml_eval()}} matches names against \code{eml(x, y)} while
+\code{\link[=compile_eml]{compile_eml()}} ignores them, so a named node could evaluate
+differently in the two, or not at all. Functions that require an EML
+expression
 (\code{\link[=eml_eval]{eml_eval()}}, \code{\link[=compile_eml]{compile_eml()}}, \code{\link[=eml_K]{eml_K()}} and the other inspectors)
 report a rejected input by naming its first offending subexpression.
 }

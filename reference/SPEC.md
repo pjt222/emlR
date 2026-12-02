@@ -61,8 +61,10 @@ is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...),
                      # call (`-x`) is base-R negation, so FALSE.
                      # An eml() node needs exactly two positional,
                      # non-missing arguments: eml(x, ) and
-                     # eml(y = 2, x = 0) are FALSE (eval matches
-                     # names, the bytecode positions).
+                     # eml(y = 2, x = 0) are FALSE: eval matches
+                     # names against eml(x, y), the bytecode ignores
+                     # them, so a named node could evaluate
+                     # differently in the two, or not at all.
 is_eml_call(x)       # TRUE only for call("eml", l, r)
 is_eml_const(x)      # TRUE for numeric/complex literal
 is_eml_var(x)        # TRUE for name
@@ -120,7 +122,8 @@ fix where one exists. For example:
   exact route of binding the negated value as a variable.
 - A malformed `eml()` call reports its argument count, its missing
   argument, or its named arguments. Names are rejected because
-  `eml_eval()` would match them by name and `compile_eml()` by position.
+  `eml_eval()` would match them against `eml(x, y)` while
+  `compile_eml()` ignores them.
 - A base-R arithmetic or elementary head (`+`, `log`, `sin`, ...) names
   its `tree_*` constructor, matched on head and argument count. Other
   heads point to `eml_catalog()`.

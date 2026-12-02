@@ -13,8 +13,10 @@
 #' or a call (`-x`, `-eml(1, x)`) it is base-R negation, not an EML node,
 #' so the result is FALSE. An `eml()` node needs exactly two positional
 #' arguments: `eml(x, )` and named forms such as `eml(y = 2, x = 0)` are
-#' FALSE, because evaluation by name and the positional bytecode would
-#' disagree on them. Functions that require an EML expression
+#' FALSE. [eml_eval()] matches names against `eml(x, y)` while
+#' [compile_eml()] ignores them, so a named node could evaluate
+#' differently in the two, or not at all. Functions that require an EML
+#' expression
 #' ([eml_eval()], [compile_eml()], [eml_K()] and the other inspectors)
 #' report a rejected input by naming its first offending subexpression.
 #'
@@ -94,13 +96,18 @@ is_eml_expr <- function(x) {
 # A well-formed EML node: an eml() call with exactly two positional,
 # non-missing arguments. Stricter than the exported is_eml_call(), which
 # checks only the head and the count. Named arguments are rejected
-# because the evaluators disagree on them: eval() (eml_eval, and the
-# constant folder) matches eml(y = 2, x = 0) by name, giving
-# exp(0) - log(2), while the bytecode compiler and the inspectors take
-# arguments by position, giving exp(2) - log(0) = Inf. A missing
-# argument, eml(x, ), is an empty symbol that is.name() accepts but no
-# evaluator can use. The empty symbol is tested in place: binding it to
-# a local variable makes R signal "argument is missing" on first use.
+# because eval() (eml_eval, and the constant folder) matches them
+# against eml's formals (x, y), while the bytecode compiler and the
+# inspectors ignore them and take arguments by position. Measured before
+# this rule: eml(y = 2, x = 0) gave exp(0) - log(2) from eval but
+# exp(2) - log(0) = Inf from bytecode; eml(l = 0, r = 2), in the
+# package's own eml(l, r) notation, failed in eval with "unused
+# arguments"; eml(x = 0, y = 2) happened to agree. Names are therefore
+# not part of the grammar at all, rather than allowed when harmless.
+# A missing argument, eml(x, ), is an empty symbol that is.name()
+# accepts but no evaluator can use. The empty symbol is tested in
+# place: binding it to a local variable makes R signal "argument is
+# missing" on first use.
 .is_eml_node <- function(x) {
   is_eml_call(x) &&
     # names(x)[1] tags the head slot (only names<- or structure() can
@@ -251,9 +258,9 @@ is_eml_expr <- function(x) {
     return("eml() is missing an argument; both l and r are required.")
   }
   paste0(
-    "eml() arguments must be positional, as in eml(l, r). A named ",
-    "argument is matched by name in eml_eval() but by position in ",
-    "compile_eml(), so the two would compute different values."
+    "eml() arguments must be positional, as in eml(l, r). eml_eval() ",
+    "matches names against eml(x, y) and compile_eml() ignores them, so ",
+    "a named node can evaluate differently in the two, or not at all."
   )
 }
 

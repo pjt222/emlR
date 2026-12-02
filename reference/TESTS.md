@@ -377,6 +377,12 @@ Plus:
   exact route from `eml_eval` and `compile_eml` falls back to its
   generic wording, and the `tree_minus()` fix is withheld for a U+200B
   name that would parse back.
+- **Invalid encoding** (UTF-8 locales only): a symbol with the byte
+  `0xe9` keeps the shared message, and the offending line shows the
+  node with that byte as `<e9>`, whether the symbol is the operand of
+  `-`, the call head, or a leaf two levels down. At depth 6000 the
+  re-encoding overflows and the line falls back to the
+  `<cannot be deparsed ...>` placeholder (skipped on CRAN).
 
 ---
 

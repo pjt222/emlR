@@ -504,12 +504,41 @@ is_eml_expr <- function(x) {
   paste0("`", label_text, "`")
 }
 
+# A copy of `x` with each symbol re-encoded by .valid_text(), so that
+# deparse() can show a node holding a symbol with invalid encoding.
+# Strings need no copy: deparse() escapes their invalid bytes itself.
+# A missing argument (the empty symbol) is left alone.
+.with_valid_names <- function(x) {
+  if (is.name(x)) {
+    return(as.name(.valid_text(as.character(x))))
+  }
+  if (is.call(x)) {
+    for (i in seq_along(x)) {
+      if (!identical(x[[i]], quote(expr = )) &&
+        (is.name(x[[i]]) || is.call(x[[i]]))) {
+        x[[i]] <- .with_valid_names(x[[i]])
+      }
+    }
+  }
+  x
+}
+
 # One-line deparse for messages. nlines bounds the work, so a stray
 # function or data frame passed as `expr` cannot flood the error.
 # deparse() has already escaped control characters; format characters
 # are escaped here, before the cut, so they count towards the bound.
 .deparse_short <- function(x, max_chars = 60L) {
   text_lines <- .deparse_or_null(x)
+  if (is.null(text_lines) && (is.call(x) || is.name(x))) {
+    # deparse() throws on a symbol with invalid encoding anywhere in the
+    # node; show that symbol's bytes as <xx> instead. The copy recurses,
+    # so a deep enough node overflows the stack, and the placeholder below
+    # stays the last resort.
+    text_lines <- tryCatch(
+      .deparse_or_null(.with_valid_names(x)),
+      error = function(e) NULL
+    )
+  }
   if (is.null(text_lines)) {
     return("<cannot be deparsed: invalid character encoding>")
   }

@@ -507,6 +507,41 @@ test_that("a name with invalid encoding still gets the shared message", {
     grammar_error_message(eml_K(as.call(list(bad_name, 1)))),
     "Calls to `caf<e9>` are not", fixed = TRUE
   )
+  # The offending line shows the node, with the invalid byte as <e9>,
+  # wherever in the node the symbol sits.
+  offending_lines <- list(
+    "-`caf<e9>`" = call("eml", call("-", bad_name), 1),
+    "`caf<e9>`(1)" = as.call(list(bad_name, 1)),
+    "log(eml(eml(`caf<e9>`, 1), 1))" =
+      call("log", call("eml", call("eml", bad_name, 1), 1))
+  )
+  for (expected_line in names(offending_lines)) {
+    expect_match(
+      grammar_error_message(eml_K(offending_lines[[expected_line]])),
+      paste0("Offending subexpression: ", expected_line, "\n"),
+      fixed = TRUE
+    )
+  }
+})
+
+test_that("a node too deep to re-encode falls back to the placeholder", {
+  # Re-encoding recurses; at depth 6000 it overflows, and the error path
+  # must still raise the shared message rather than the overflow.
+  skip_on_cran()
+  skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
+  deep_tree <- as.name("caf\xe9")
+  for (i in seq_len(6000L)) {
+    deep_tree <- call("eml", deep_tree, 1)
+  }
+  deep_message <- grammar_error_message(eml_K(call("log", deep_tree)))
+  expect_match(deep_message,
+    paste0(
+      "Offending subexpression: ",
+      "<cannot be deparsed: invalid character encoding>\n"
+    ),
+    fixed = TRUE
+  )
+  expect_match(deep_message, "Calls to `log` are not", fixed = TRUE)
 })
 
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {

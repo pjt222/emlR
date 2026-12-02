@@ -331,7 +331,8 @@ Offending subexpression: <first violation, pre-order left to right>
 | `parse(text = "eml(x, 1)")`    | `pass its element instead, e.g. expr[[1]]`            |
 | `expression()`, length-2 parse | `is a container, not a call`; no `expr[[1]]`          |
 | `call("eml", c(1, 2), 1)`      | `this one has length 2`                               |
-| `mean`                         | `An object of class function cannot appear`           |
+| `mean`                         | ``An object of class `function` cannot appear``       |
+| class `c("a\nb", <100 z>)`     | escaped, cut: `` `a\nb/zz...` ``, three-line format  |
 
 Plus:
 - **Accepted set:** every entry of a valid table passes `is_eml_expr()`.

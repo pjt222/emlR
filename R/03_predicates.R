@@ -158,9 +158,11 @@ is_eml_expr <- function(x) {
   if (is.character(x) && length(x) == 1L) {
     return(.eml_string_violation_reason(x))
   }
+  # The class attribute is user data: shown through the same bounded,
+  # escaped label as a call head, so "a\nb" cannot break the format.
   sprintf(
     "An object of class %s cannot appear in an EML expression.",
-    paste(class(x), collapse = "/")
+    .display_label(paste(class(x), collapse = "/"))
   )
 }
 

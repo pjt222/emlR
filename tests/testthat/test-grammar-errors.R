@@ -313,7 +313,18 @@ test_that("each violation class gets its targeted reason", {
   )
   expect_match(
     grammar_error_message(eml_eval(mean)),
-    "An object of class function cannot appear", fixed = TRUE
+    "An object of class `function` cannot appear", fixed = TRUE
+  )
+  # A class attribute is user data: escaped and bounded like a call head.
+  odd_class <- structure(list(), class = c("a\nb", strrep("z", 100)))
+  class_lines <- strsplit(
+    grammar_error_message(eml_K(call("eml", odd_class, 1))), "\n",
+    fixed = TRUE
+  )[[1L]]
+  expect_length(class_lines, 3L) # header, offending line, reason
+  expect_match(class_lines[[3L]],
+    paste0("An object of class `a\\nb/", strrep("z", 55), "...` cannot"),
+    fixed = TRUE
   )
 })
 

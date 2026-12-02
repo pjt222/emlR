@@ -227,12 +227,16 @@ is_eml_expr <- function(x) {
   if (identical(head_name, "(")) {
     return("Parentheses are not part of the EML grammar; drop them.")
   }
-  # Display an escaped, bounded copy of the name: a newline in it must
-  # not break the message format, and the truncation marker goes inside
-  # the backticks so they stay balanced for any name.
-  head_text <- encodeString(head_name)
-  if (nchar(head_text) > 60L) {
-    head_text <- paste0(substr(head_text, 1L, 60L), "...")
+  # Display an escaped, bounded copy of the name. Truncate the raw name
+  # first, so the cut never splits an escape such as \n; then escape it
+  # (a newline must not break the message format) and escape backticks,
+  # which encodeString() leaves alone, so the label's own backticks stay
+  # balanced for any name. The truncation marker goes inside them.
+  name_is_long <- nchar(head_name) > 60L
+  head_text <- encodeString(substr(head_name, 1L, 60L))
+  head_text <- gsub("`", "\\`", head_text, fixed = TRUE)
+  if (name_is_long) {
+    head_text <- paste0(head_text, "...")
   }
   head_label <- paste0("`", head_text, "`")
   grammar_text <- sprintf(

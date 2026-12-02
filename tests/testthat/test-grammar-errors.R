@@ -305,6 +305,19 @@ test_that("odd head names stay bounded and keep the message format", {
     grammar_error_message(eml_K(newline_head)), "\n", fixed = TRUE
   )[[1L]]
   expect_length(newline_lines, 3L) # header, offending line, reason
+
+  # A backtick in the name is escaped, so the label stays balanced.
+  backtick_message <- grammar_error_message(eml_K(
+    as.call(list(as.name("a`b"), 1))
+  ))
+  expect_match(backtick_message, "Calls to `a\\`b` are not", fixed = TRUE)
+
+  # The cut never splits an escape: with a newline at position 60 the
+  # label ends in the full "\n" escape, then the marker.
+  split_head <- as.call(list(as.name(paste0(strrep("a", 59), "\nzzz")), 1))
+  expect_match(grammar_error_message(eml_K(split_head)),
+    paste0("`", strrep("a", 59), "\\n...`"), fixed = TRUE
+  )
 })
 
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {

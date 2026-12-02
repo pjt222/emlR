@@ -127,13 +127,17 @@ fix where one exists. For example:
 - A base-R arithmetic or elementary head (`+`, `log`, `sin`, ...) names
   its `tree_*` constructor, matched on head and argument count. Other
   heads point to `eml_catalog()`.
-- A string is pointed to `str2lang()` or `eml_var()`, and an expression
-  vector to its element.
+- A string is pointed to `str2lang()` or `eml_var()`, and a length-1
+  expression vector to its element.
 
-One internal walker encodes the grammar: `is_eml_expr()` is defined by
-it, and the error path reuses it to find the offending node. The reason
-text is built only after a rejection. It only deparses the node, and
-never evaluates it.
+One internal walker, `.eml_grammar_violation()`, defines `is_eml_expr()`,
+and the error path reuses it to find the offending node. The inspectors
+and the compiler's walk have their own recursion. They share the
+walker's node predicate (`.is_eml_node()`: an `eml()` call with two
+positional, non-missing arguments) and the signed-literal fold, and they
+hand any node they cannot classify to the same error path. The reason
+text is built only after a rejection. The error path only deparses the
+node, and never evaluates it.
 
 Vectorised input values are supported: if `vars$x` is a numeric vector,
 the result is a complex vector of the same length, by virtue of `exp` and

@@ -298,18 +298,22 @@ Offending subexpression: <first violation, pre-order left to right>
 
 | Input                          | Reason must contain                                   |
 |--------------------------------|-------------------------------------------------------|
-| `eml(-x, 1)`                   | `tree_minus(quote(x))`, `equals -x only where log(exp(x)) = x`, `vars = list(neg_x = -x)` |
+| `eml(-x, 1)`                   | `tree_minus(quote(x))`                                |
+| `eml(-x, 1)`, caveat           | `equals -x only where log(exp(x)) = x`                |
+| `eml(-x, 1)`, exact route      | `vars = list(neg_x = -x)`                             |
 | ``eml(-`my var`, 1)``          | ``tree_minus(quote(`my var`))`` (backticks kept)      |
 | `eml(-(x + 1), 1)`             | `with tree_minus().` (no spliced fix)                 |
-| `eml(-tree_sin(x), 1)`         | `with tree_minus().` (too long to splice); display line ends ` ...` |
+| `eml(-tree_sin(x), 1)`         | `with tree_minus().` (too long to splice)             |
+| `eml(-tree_sin(x), 1)`         | offending line ends ` ...`                            |
+| `eml(1i, x)` as operand        | no spliced fix (deparses to binary `0+1i`)            |
 | `eml(+x, 1)`                   | ``drop the `+` ``                                     |
 | `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``                      |
-| `x + 1`, `x - y`, `x^2`        | `tree_add()`, `tree_sub()`, `tree_pow()` `builds`     |
-| `log(x)`, `sin(x)`             | `tree_ln()`, `tree_sin()` `builds`                    |
+| `+ - * / ^` (binary)           | `tree_add/sub/mul/div/pow() builds`                   |
+| `exp log sqrt sin cos` (unary) | `tree_exp/ln/sqrt/sin/cos() builds`                   |
 | `log(x, 2)`, `tan(x)`          | no constructor; `eml_catalog() lists EML constructions` |
 | `call("eml", 1, 2, 3)`         | `eml() takes exactly 2 arguments; ... has 3.`         |
 | `eml(x, )`                     | names `eml(x, )`, `eml() is missing an argument`      |
-| `eml(y = 2, x = 0)`            | `eml() arguments must be positional` (from `eml_eval`, `compile_eml`, `eml_K`) |
+| `eml(y = 2, x = 0)`            | `eml() arguments must be positional`                  |
 | `eml((x), 1)`                  | `Parentheses are not part of the EML grammar`         |
 | `emlR::eml(x, 1)`              | `drop the namespace prefix`                           |
 | `call("eml", "x", 1)`, `"x"`   | `use eml_var("x") instead`                            |
@@ -317,6 +321,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `"eml(x, 1)"`                  | `parse it with str2lang("eml(x, 1)")`                 |
 | `""`, `NA_character_`, `"1 +"` | `use eml_var() for a variable name` (neutral)         |
 | `parse(text = "eml(x, 1)")`    | `pass its element instead, e.g. expr[[1]]`            |
+| `expression()`, length-2 parse | `is a container, not a call`; no `expr[[1]]`          |
 | `call("eml", c(1, 2), 1)`      | `this one has length 2`                               |
 | `mean`                         | `An object of class function cannot appear`           |
 
@@ -334,8 +339,12 @@ Plus:
 - **`tree_minus` domain:** the caveat's values are pinned:
   `tree_minus(1e-20) = 0`, `tree_minus(710) = -Inf`,
   `tree_minus(-800) = Inf`, and `Im(tree_minus(4i)) = 2*pi - 4`.
-- **Constructor table:** every entry is an exported function with the
-  arity it is keyed on.
+- **Constructor table:** every entry resolves to an existing function
+  with the arity it is keyed on, and all ten mapped heads are checked.
+- **Named and missing arguments:** `eml_eval`, `compile_eml` and `eml_K`
+  reject `eml(y = 2, x = 0)` with the positional reason. A head-slot
+  tag (`names(x) <- c("h", "", "")`) is not an argument name: that
+  node is valid, and eval and bytecode agree on it.
 - **Same node everywhere:** all six entry points report the same
   `Offending subexpression:` line for multi-violation inputs. This
   includes a nested named node, `eml(1, eml(y = 2, x = 0))`, and a
@@ -346,8 +355,8 @@ Plus:
   `eml()`, a parenthesised input, and a top-level unary `-x` or `+x`.
 - **Bounded output:** a 1000-row data frame deparses to one line of
   fewer than 120 characters. A 5000-character head name keeps the
-  message under 600 characters, and a head name with a newline keeps
-  the three-line format.
+  message under 600 characters and shows a balanced "`aaa...`" label.
+  A head name with a newline keeps the three-line format.
 
 ---
 

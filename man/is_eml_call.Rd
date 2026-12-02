@@ -13,9 +13,11 @@ is_eml_call(x)
 Logical scalar.
 }
 \description{
-Strict syntactic check: \code{is.call(x)} and the head is the symbol \code{eml}
-and the call has exactly two arguments. Does not recurse into the
-children.
+Syntactic check: \code{is.call(x)} and the head is the symbol \code{eml} and the
+call has exactly two arguments. Does not recurse into the children, and
+does not check argument names or missing arguments. \code{eml(y = 2, x = 0)}
+and \code{eml(x, )} are TRUE here but not valid EML nodes; use
+\code{\link[=is_eml_expr]{is_eml_expr()}} for the full grammar.
 }
 \examples{
 is_eml_call(quote(eml(1, x)))

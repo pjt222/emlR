@@ -425,9 +425,11 @@ is_eml_expr <- function(x) {
 
 #' Is the object an `eml(l, r)` call?
 #'
-#' Strict syntactic check: `is.call(x)` and the head is the symbol `eml`
-#' and the call has exactly two arguments. Does not recurse into the
-#' children.
+#' Syntactic check: `is.call(x)` and the head is the symbol `eml` and the
+#' call has exactly two arguments. Does not recurse into the children, and
+#' does not check argument names or missing arguments. `eml(y = 2, x = 0)`
+#' and `eml(x, )` are TRUE here but not valid EML nodes; use
+#' [is_eml_expr()] for the full grammar.
 #'
 #' @param x object to test.
 #' @return Logical scalar.

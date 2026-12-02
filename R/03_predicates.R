@@ -568,8 +568,10 @@ is_eml_expr <- function(x) {
 # input, and unary +/- (whose message already gives the EML fix).
 .stop_not_eml <- function(caller, expr, eval_hint = FALSE) {
   # Callers reach here only after the same walker rejected `expr` (via
-  # is_eml_expr(), or an inspector's fall-through on a node that is not a
-  # const, var, signed literal or eml call), so `violation` is non-NULL.
+  # is_eml_expr(), or an inspector's or the compiler's fall-through on a
+  # node that is not a const, var, signed literal or well-formed eml()
+  # node, which includes a malformed eml() such as eml(x, ) or a named
+  # one), so `violation` is non-NULL.
   violation <- .eml_grammar_violation(expr)
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),

@@ -85,6 +85,14 @@ is_eml_expr <- function(x) {
   if (is.call(x)) {
     return(.eml_call_violation_reason(x))
   }
+  if (is.expression(x)) {
+    # parse(text = ...) returns an expression vector, the most common way
+    # to build a tree from text; the tree is its element.
+    return(paste0(
+      "An expression vector is a container, not a call; ",
+      "pass its element instead, e.g. expr[[1]]."
+    ))
+  }
   if (is.numeric(x) || is.complex(x)) {
     return(sprintf(
       "A literal must be a single number; this one has length %d.",
@@ -92,14 +100,46 @@ is_eml_expr <- function(x) {
     ))
   }
   if (is.character(x) && length(x) == 1L) {
-    return(sprintf(
-      "A character string is not a variable; use eml_var(%s) instead.",
-      .deparse_short(x)
-    ))
+    return(.eml_string_violation_reason(x))
   }
   sprintf(
     "An object of class %s cannot appear in an EML expression.",
     paste(class(x), collapse = "/")
+  )
+}
+
+# A string is text, not a tree. Text that parses to a call was most
+# likely meant to be parsed; a plain name, to become a variable.
+# str2lang() only parses; nothing is evaluated.
+.eml_string_violation_reason <- function(text) {
+  parsed <- if (is.na(text)) {
+    NULL
+  } else {
+    tryCatch(str2lang(text), error = function(e) NULL)
+  }
+  if (is.call(parsed)) {
+    text_code <- .deparse_for_hint(text)
+    fix_text <- if (is.null(text_code)) {
+      "str2lang()"
+    } else {
+      sprintf("str2lang(%s)", text_code)
+    }
+    return(sprintf(
+      "A character string is text, not a call; parse it with %s.", fix_text
+    ))
+  }
+  if (is.name(parsed)) {
+    name_code <- .deparse_for_hint(as.character(parsed))
+    if (!is.null(name_code)) {
+      return(sprintf(
+        "A character string is not a variable; use eml_var(%s) instead.",
+        name_code
+      ))
+    }
+  }
+  paste0(
+    "A character string is not an EML expression; use eml_var() for a ",
+    "variable name or str2lang() for R code."
   )
 }
 

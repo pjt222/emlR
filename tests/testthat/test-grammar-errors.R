@@ -40,7 +40,8 @@ invalid_inputs <- list(
   call("eml", 1, 2, 3),
   call("eml", "x", 1),
   call("eml", c(1, 2), 1),
-  c(1, 2), "x", NULL, TRUE, list(), mean, data.frame(a = 1)
+  c(1, 2), "x", NULL, TRUE, list(), mean, data.frame(a = 1),
+  "eml(x, 1)", "", NA_character_, parse(text = "eml(x, 1)")
 )
 
 test_that("is_eml_expr accepts exactly the valid table", {
@@ -177,6 +178,38 @@ test_that("each violation class gets its targeted reason", {
     grammar_error_message(eml_eval(mean)),
     "An object of class function cannot appear", fixed = TRUE
   )
+})
+
+test_that("string and expression inputs get the fix that matches them", {
+  # Text holding code: parse it. Following the fix gives a valid tree.
+  code_message <- grammar_error_message(eml_eval("eml(x, 1)"))
+  expect_match(code_message, "parse it with str2lang(\"eml(x, 1)\")",
+    fixed = TRUE
+  )
+  expect_true(is_eml_expr(eval(str2lang('str2lang("eml(x, 1)")'))))
+
+  # Text holding a name (including a non-syntactic one): a variable.
+  expect_match(grammar_error_message(eml_eval("x")),
+    "use eml_var(\"x\") instead", fixed = TRUE
+  )
+  expect_match(grammar_error_message(eml_eval("`my var`")),
+    "use eml_var(\"my var\") instead", fixed = TRUE
+  )
+
+  # Text that is neither: no specific fix, and never eml_var("").
+  for (text in list("", NA_character_, "1 +")) {
+    message_text <- grammar_error_message(eml_eval(text))
+    expect_match(message_text, "use eml_var() for a variable name",
+      fixed = TRUE
+    )
+  }
+
+  # An expression vector, as parse(text = ...) returns: pass the element.
+  expect_match(
+    grammar_error_message(eml_K(parse(text = "eml(x, 1)"))),
+    "pass its element instead, e.g. expr[[1]]", fixed = TRUE
+  )
+  expect_true(is_eml_expr(parse(text = "eml(x, 1)")[[1]]))
 })
 
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {

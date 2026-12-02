@@ -1,7 +1,8 @@
-# Grammar-violation diagnostics. is_eml_expr() gates every entry point;
-# .eml_grammar_violation() explains a rejection. These tests pin the two
-# encodings of the grammar together, check that each violation class gets
-# its targeted message, and that the suggested fixes actually work.
+# Grammar-violation diagnostics. .eml_grammar_violation() is the single
+# grammar walker: is_eml_expr() is defined by it, and the entry points'
+# errors reuse it to name the offending node. These tests pin the
+# accepted/rejected sets, check that each violation class gets its
+# targeted message, and that the suggested fixes actually work.
 
 grammar_error_message <- function(code) {
   tryCatch(
@@ -42,11 +43,19 @@ invalid_inputs <- list(
   c(1, 2), "x", NULL, TRUE, list(), mean, data.frame(a = 1)
 )
 
-test_that(".eml_grammar_violation agrees with is_eml_expr on every input", {
-  for (input in c(valid_inputs, invalid_inputs)) {
-    expect_identical(
-      is.null(.eml_grammar_violation(input)),
-      is_eml_expr(input),
+test_that("is_eml_expr accepts exactly the valid table", {
+  for (input in valid_inputs) {
+    expect_true(is_eml_expr(input),
+      info = paste(deparse(input, nlines = 1L), collapse = "")
+    )
+  }
+  for (input in invalid_inputs) {
+    expect_false(is_eml_expr(input),
+      info = paste(deparse(input, nlines = 1L), collapse = "")
+    )
+    # A rejected input always yields a node to report, even when the
+    # offending node is itself NULL.
+    expect_false(is.null(.eml_grammar_violation(input)),
       info = paste(deparse(input, nlines = 1L), collapse = "")
     )
   }

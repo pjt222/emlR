@@ -18,28 +18,9 @@
 #' @family eml_predicates
 #' @export
 is_eml_expr <- function(x) {
-  if (is_eml_const(x)) {
-    return(TRUE)
-  }
-  if (is_eml_var(x)) {
-    return(TRUE)
-  }
-  if (is_eml_call(x)) {
-    return(is_eml_expr(x[[2L]]) && is_eml_expr(x[[3L]]))
-  }
-  # Unary +/- on a numeric/complex literal: R's parser turns the source
-  # literal `-1` into call("-", 1), so an `eml(...)` argument written as
-  # `-1` arrives as a call, not a bare numeric. Accept it only when the
-  # operand is a literal -- the documented case -- because such a node
-  # denotes the constant -1. Unary +/- on a name or sub-call (`-x`,
-  # `-eml(...)`) is not part of the EML grammar, so it is rejected here;
-  # this keeps is_eml_expr in agreement with the inspectors (eml_K,
-  # eml_depth, eml_rpn) and the compiler, which fold the signed literal
-  # back to its constant via .fold_signed_literal().
-  if (.is_signed_literal(x)) {
-    return(TRUE)
-  }
-  FALSE
+  # One walker encodes the grammar; the error path reuses it to name the
+  # offending node, so the yes/no answer and the diagnosis cannot drift.
+  is.null(.eml_grammar_violation(x))
 }
 
 # A unary +/- applied to a single numeric/complex literal -- the parse of
@@ -59,21 +40,22 @@ is_eml_expr <- function(x) {
 }
 
 # -----------------------------------------------------------------------------
-#  Grammar diagnostics. is_eml_expr() stays the gate: a cheap yes/no on
-#  the hot path. These helpers run only once an input has already been
-#  rejected, to say *where* and *why* it left the grammar instead of a
-#  bare "not an EML expression". They never evaluate the offending node
-#  (it may be adversarial, see the eml_eval() security note); they only
-#  deparse it.
+#  The grammar walker and its diagnostics. .eml_grammar_violation() is the
+#  single encoding of the EML grammar: is_eml_expr() is defined by it, and
+#  .stop_not_eml() reuses it to say *where* and *why* an input left the
+#  grammar instead of a bare "not an EML expression". The reason text is
+#  built only on the error path. Nothing here evaluates the offending
+#  node (it may be adversarial, see the eml_eval() security note); it is
+#  only deparsed.
 # -----------------------------------------------------------------------------
 
 # First node, pre-order and left to right, that breaks the EML grammar:
-# NULL when `x` is a valid EML expression, otherwise list(node, reason).
-# The acceptance cases mirror is_eml_expr() exactly (a test pins the two
-# together), and the left-first order matches the inspectors' recursion,
-# so every entry point names the same node for the same input.
+# NULL when `x` is a valid EML expression, otherwise list(node = <node>).
+# The wrapping list keeps an offending NULL distinct from "no violation".
+# The left-first order matches the inspectors' recursion, so every entry
+# point names the same node for the same input.
 .eml_grammar_violation <- function(x) {
-  if (is_eml_const(x) || is_eml_var(x) || .is_signed_literal(x)) {
+  if (is_eml_const(x) || is_eml_var(x)) {
     return(NULL)
   }
   if (is_eml_call(x)) {
@@ -83,7 +65,18 @@ is_eml_expr <- function(x) {
     }
     return(.eml_grammar_violation(x[[3L]]))
   }
-  list(node = x, reason = .eml_violation_reason(x))
+  # Unary +/- on a numeric/complex literal: R's parser turns the source
+  # literal `-1` into call("-", 1), so an `eml(...)` argument written as
+  # `-1` arrives as a call, not a bare numeric. Accept it only when the
+  # operand is a literal, because such a node denotes the constant -1.
+  # Unary +/- on a name or sub-call (`-x`, `-eml(...)`) is base-R
+  # negation, not part of the EML grammar. The inspectors and the
+  # compiler fold the accepted case back to its constant via
+  # .fold_signed_literal().
+  if (.is_signed_literal(x)) {
+    return(NULL)
+  }
+  list(node = x)
 }
 
 # Why a single node is outside the grammar, phrased as a fix where one
@@ -196,17 +189,14 @@ is_eml_expr <- function(x) {
 # only: there the user may have meant plain evaluation). It is withheld
 # for a malformed eml() or a parenthesised input, whose intent is EML.
 .stop_not_eml <- function(caller, expr, eval_hint = FALSE) {
+  # Callers reach here only after the same walker rejected `expr` (via
+  # is_eml_expr(), or an inspector's fall-through on a node that is not a
+  # const, var, signed literal or eml call), so `violation` is non-NULL.
   violation <- .eml_grammar_violation(expr)
-  if (is.null(violation)) {
-    stop(
-      caller, ": internal error: rejected a valid EML expression.",
-      call. = FALSE
-    )
-  }
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),
     paste("Offending subexpression:", .deparse_short(violation$node)),
-    violation$reason
+    .eml_violation_reason(violation$node)
   )
   if (eval_hint && is.call(expr) && identical(violation$node, expr) &&
     is.name(expr[[1L]]) && !as.character(expr[[1L]]) %in% c("eml", "(")) {

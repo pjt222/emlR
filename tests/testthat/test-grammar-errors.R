@@ -118,6 +118,11 @@ test_that("every spliced tree_minus fix parses back to a valid tree", {
   # operand is too long to splice without truncating the code.
   expect_null(.tree_minus_fix(quote(x + 1)))
   expect_null(.tree_minus_fix(tree_sin("x")))
+  # The parse-back guard: eml(1i, x) is valid, but deparses as
+  # eml(0+1i, x), which parses back with a binary `+` the grammar
+  # rejects. Without the guard the user would be offered that fix.
+  expect_true(is_eml_expr(call("eml", 1i, quote(x))))
+  expect_null(.tree_minus_fix(call("eml", 1i, quote(x))))
 })
 
 test_that("a non-syntactic or long operand still gets a usable message", {
@@ -245,9 +250,14 @@ test_that("base-R heads point to the matching tree_* constructor", {
   constructor_cases <- list(
     list(quote(x + 1), "tree_add() builds"),
     list(quote(x - y), "tree_sub() builds"),
+    list(quote(x * y), "tree_mul() builds"),
+    list(quote(x / y), "tree_div() builds"),
     list(quote(x^2), "tree_pow() builds"),
+    list(quote(exp(x)), "tree_exp() builds"),
     list(quote(log(x)), "tree_ln() builds"),
-    list(quote(sin(x)), "tree_sin() builds")
+    list(quote(sqrt(x)), "tree_sqrt() builds"),
+    list(quote(sin(x)), "tree_sin() builds"),
+    list(quote(cos(x)), "tree_cos() builds")
   )
   for (case in constructor_cases) {
     expect_match(grammar_error_message(eml_K(case[[1L]])), case[[2L]],

@@ -284,6 +284,47 @@ Prefer the second approach: the v1 K was wrong, document the correction.
 
 ---
 
+## T16. Grammar-violation diagnostics
+
+`tests/testthat/test-grammar-errors.R`. Every entry point that rejects a
+non-EML input (`eml_eval`, `compile_eml`, `eml_K`, `eml_depth`,
+`eml_rpn`, `eml_leafcount`) raises one error format:
+
+```
+<caller>: `expr` is not an EML expression.
+Offending subexpression: <first violation, pre-order left to right>
+<reason, with a fix where one exists>
+```
+
+| Input                          | Reason must contain                          |
+|--------------------------------|----------------------------------------------|
+| `eml(-x, 1)`                   | `tree_minus(quote(x))`                        |
+| `eml(-(x + 1), 1)`             | `with tree_minus().` (no spliced fix)         |
+| `eml(+x, 1)`                   | ``drop the `+` ``                             |
+| `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``              |
+| `call("eml", 1, 2, 3)`         | `eml() takes exactly 2 arguments; ... has 3.` |
+| `eml((x), 1)`                  | `Parentheses are not part of the EML grammar` |
+| `emlR::eml(x, 1)`              | `drop the namespace prefix`                   |
+| `call("eml", "x", 1)`          | `use eml_var("x") instead`                    |
+| `call("eml", c(1, 2), 1)`      | `this one has length 2`                       |
+
+Plus:
+- **Agreement:** `is.null(.eml_grammar_violation(e)) == is_eml_expr(e)`
+  over a table of valid and invalid inputs. This pins the diagnoser to
+  the gate.
+- **Executable hint:** evaluating the `tree_minus(quote(x))` text from
+  the `eml(-x, 1)` message gives a valid tree equal to `exp(-2)` at
+  `x = 2`.
+- **Same node everywhere:** all six entry points report the same
+  `Offending subexpression:` line for multi-violation inputs.
+- **`eval()` hint:** `eml_eval` adds it only when the whole input is a
+  non-EML call, not for a nested violation, a malformed `eml()`, or a
+  parenthesised input.
+- **Bounded output:** a 1000-row data frame deparses to one line of
+  fewer than 120 characters.
+
+---
+
 ## How to run
 
 ```r

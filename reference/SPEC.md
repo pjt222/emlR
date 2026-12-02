@@ -55,7 +55,10 @@ as_eml_expr(x)       # accepts numeric -> stays; character -> as.name;
 ### Predicates
 
 ```r
-is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...)
+is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...),
+                     # and for unary +/- on a literal (the parse of
+                     # `-1` is call("-", 1)). Unary +/- on a name or
+                     # call (`-x`) is base-R negation, so FALSE.
 is_eml_call(x)       # TRUE only for call("eml", l, r)
 is_eml_const(x)      # TRUE for numeric/complex literal
 is_eml_var(x)        # TRUE for name
@@ -82,9 +85,30 @@ that `|Im(z)| < tol`; warns otherwise.
 eml_eval(expr, vars = list(), real = FALSE, tol = 1e-8)
 ```
 
-Internally this builds an environment `env <- list2env(c(list(eml = eml),
-vars))` and calls `eval(expr, env)`. Returns complex unless `real = TRUE`
-in which case it returns `Re(eval(expr, env))` after the imag-residue check.
+`expr` must first pass `is_eml_expr()`; anything else is an error and is
+never evaluated. Internally this then builds an environment and
+evaluates `expr` in it:
+
+```r
+env <- list2env(c(list(eml = eml, `-` = `-`, `+` = `+`, `(` = `(`), vars),
+                parent = emptyenv())
+eval(expr, env)
+```
+
+The empty parent keeps base R (`system`, `source`, ...) out of reach.
+Returns complex unless
+`real = TRUE`, in which case it returns `Re(eval(expr, env))` after the
+imag-residue check.
+
+**Grammar errors.** `eml_eval()`, `compile_eml()`, `eml_K()`,
+`eml_depth()`, `eml_rpn()` and `eml_leafcount()` all reject a non-EML
+input the same way. The error names the caller, the first offending
+subexpression (pre-order, left to right), and a targeted reason. For
+example, unary minus on a non-literal suggests `tree_minus(quote(<operand>))`,
+a malformed `eml()` call reports its argument count, and any other call
+points to `eml_catalog()`. The reason is computed only after the
+rejection, by an internal diagnoser that mirrors `is_eml_expr()`, and it
+only deparses the node; it never evaluates it.
 
 Vectorised input values are supported: if `vars$x` is a numeric vector,
 the result is a complex vector of the same length, by virtue of `exp` and

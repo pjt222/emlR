@@ -43,6 +43,12 @@ generates all elementary functions on the principal branch.
 * `eml_eval()` returns a complex value when `real = FALSE`, even for
   bare-leaf expressions like `eml_eval(2)`. This aligns with
   `run_bytecode()` and SPEC §2.2.
+* The EML grammar is enforced strictly, with one shared error format.
+  `eml_eval()`, `compile_eml()`, `eml_K()`, `eml_depth()`, `eml_rpn()`
+  and `eml_leafcount()` reject non-EML input with an error that names
+  the first offending subexpression and says how to fix it. A unary
+  minus is accepted only on a literal (`eml(-1, x)`), so `eml(-x, 1)`
+  is an error that points to `tree_minus(quote(x))`.
 * `eml_K(expr)` is the **total node count** (leaves + interior EML
   nodes), matching the paper's K (Table 4, RPN length). For
   `log(x) = eml(1, eml(eml(1, x), 1))`, `eml_K` returns 7.

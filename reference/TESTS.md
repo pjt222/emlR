@@ -325,7 +325,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `` eml(-`a<U+2028>b`, 1) `` (UTF-8) | generic exact route: its deparse does not parse    |
 | `-((-1)^2)` built with the number -1, `-(x * 1/3)` and `-(x * -0)` built with the numbers 1/3 and -0 | generic exact route: the deparse means another value (`-(-1^2)` is 1; 1/3 is rounded; -0 becomes 0) |
 | `-(x + 1)` built without `(`, `-(x + 1i)`, `-f(-2.5)` | exact route kept; following it gives the negation's value |
-| `-(x * -as.roman(5))`, `-(x * (2147483647L + 1L))` built with those values | shared message from `eml_eval`, `compile_eml`; no warning; a class's `Ops` method never runs |
+| `-(x * -as.roman(5))`, `-(x * (2147483647L + 1L))`, `-(array(1, 1) - matrix(1))` built with those values | shared message from `eml_eval`, `compile_eml`; no warning, and no raw error where the fold fails (`non-conformable arrays`); a class's `Ops` method never runs |
 | `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``                      |
 | `+ - * / ^` (binary)           | `tree_add/sub/mul/div/pow() builds`                   |
 | `exp log sqrt sin cos` (unary) | `tree_exp/ln/sqrt/sin/cos() builds`                   |

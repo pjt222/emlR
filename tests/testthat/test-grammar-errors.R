@@ -395,12 +395,14 @@ test_that("the exact route keeps code whose deparse keeps the value", {
 test_that("the exact-route comparison folds only plain literals, silently", {
   # A classed number would dispatch its Ops method, and as.roman's
   # raised its own error instead of the shared message. Integer overflow
-  # would warn beside the error.
+  # would warn beside the error. Plain numbers whose dims differ make
+  # the fold itself fail, and the comparison must survive that too.
   roman_negation <- call("-", call("*", quote(x), call("-", as.roman(5))))
   overflow_negation <- call(
     "-", call("*", quote(x), call("+", 2147483647L, 1L))
   )
-  for (negation in list(roman_negation, overflow_negation)) {
+  dim_negation <- call("-", call("-", array(1, 1), matrix(1)))
+  for (negation in list(roman_negation, overflow_negation, dim_negation)) {
     for (evaluator in list(eml_eval, compile_eml)) {
       n_warnings <- 0L
       message_text <- withCallingHandlers(

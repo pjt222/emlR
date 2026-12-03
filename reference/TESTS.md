@@ -315,7 +315,9 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(+x, 1)`                   | ``drop the `+` ``                                     |
 | `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
 | `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
-| `eml(-(x), 1)`, `eml(-((x)), 1)` | advice on `x`: `neg_x = -x`, `tree_minus(quote(x))`  |
+| `eml(-(x), 1)`                 | `neg_x = -(x)` (quoted as written), `tree_minus(quote(x))` |
+| `eml(-((x)), 1)` via `eml_K`   | `tree_minus(quote(x))`                                |
+| `eml(-(-x), 1)`                | `in place of -(-x)` (quoted as written), no `--x`     |
 | `eml(-"a", 1)` via `eml_eval` | no `vars` route; `with tree_minus().`               |
 | `` eml(-`a<U+2028>b`, 1) `` (UTF-8) | generic exact route: its deparse does not parse    |
 | `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``                      |

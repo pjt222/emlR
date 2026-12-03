@@ -349,8 +349,12 @@ is_eml_expr <- function(x) {
       "drop the `+`."
     ))
   }
-  # Parentheses only group: -(x) negates x, so the advice below names x
-  # and can offer tree_minus(quote(x)).
+  # The exact route quotes the negation as written, so the code it says to
+  # replace is the code on the offending line: -(-x) stays -(-x), not the
+  # --x a deparse of the stripped operand gives.
+  negation_node <- call("-", operand)
+  # Parentheses only group: -(x) negates x, so the variable name and the
+  # tree_minus() fix below name x and can offer tree_minus(quote(x)).
   while (is.call(operand) && length(operand) == 2L &&
     identical(operand[[1L]], as.name("("))) {
     operand <- operand[[2L]]
@@ -394,16 +398,20 @@ is_eml_expr <- function(x) {
   } else {
     sprintf("To keep the tree pure EML instead, write %s.", fix_text)
   }
-  paste(message_text, .exact_route_text(operand), tree_text, caveat_text)
+  paste(
+    message_text, .exact_route_text(negation_node, operand), tree_text,
+    caveat_text
+  )
 }
 
-# The exact alternative to a negation, phrased with the user's own
-# operand: bind the negated value as a new variable through `vars`
-# (eml_eval() and run_bytecode() both take it). The variable is named
-# after a plain symbol operand, else neg_value. Without a short one-line
-# deparse, the advice is given without code.
-.exact_route_text <- function(operand) {
-  negation_text <- .deparse_for_hint(call("-", operand))
+# The exact alternative to a negation, phrased with the user's own code:
+# bind `negation_node`, the negation as written, as a new variable
+# through `vars` (eml_eval() and run_bytecode() both take it). The
+# variable is named after `operand`, the negated value without its
+# parentheses, when that is a plain symbol, else neg_value. Without a
+# short one-line deparse, the advice is given without code.
+.exact_route_text <- function(negation_node, operand) {
+  negation_text <- .deparse_for_hint(negation_node)
   # deparse() writes some characters in a backticked name as \uXXXX,
   # which the parser rejects ("\uxxxx sequences not supported inside
   # backticks"; U+2028 does this). Code that does not parse is not

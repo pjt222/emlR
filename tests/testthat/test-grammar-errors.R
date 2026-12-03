@@ -282,16 +282,26 @@ test_that("a sign on a bracketed or signed literal asks for one literal", {
 })
 
 test_that("a negation in parentheses is advised on the inner operand", {
-  # -(x) negates x: the advice names x, as it does for -x.
+  # -(x) negates x: the variable name and the tree_minus() fix name x, as
+  # they do for -x. The exact route quotes the negation as written, so the
+  # code it says to replace is the code on the offending line.
   bracketed_negation <- quote(eml(-(x), 1))
   evaluator_message <- grammar_error_message(eml_eval(bracketed_negation))
-  expect_match(evaluator_message, "vars = list(neg_x = -x)", fixed = TRUE)
+  expect_match(evaluator_message, "vars = list(neg_x = -(x))", fixed = TRUE)
   expect_match(evaluator_message, "write tree_minus(quote(x)).", fixed = TRUE)
   expect_match(
     grammar_error_message(eml_K(quote(eml(-((x)), 1)))),
     "Write the negation inside the grammar as tree_minus(quote(x)).",
     fixed = TRUE
   )
+  # Not the --x that a deparse of the stripped operand gives.
+  double_message <- grammar_error_message(eml_eval(quote(eml(-(-x), 1))))
+  expect_match(double_message, "Offending subexpression: -(-x)", fixed = TRUE)
+  expect_match(double_message,
+    "bind -(-x) as a new variable and use it in place of -(-x)",
+    fixed = TRUE
+  )
+  expect_false(grepl("--x", double_message, fixed = TRUE))
 })
 
 test_that("the exact route offers only code that parses", {

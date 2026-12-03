@@ -215,14 +215,18 @@ is_eml_expr <- function(x) {
         "drop the namespace prefix and write eml(...)."
       ))
     }
-    # The deparse may hold backticks of its own (`a b`(1)); escape them,
-    # as for a name head, so the label's backticks stay balanced.
+    # The deparse may hold backticks of its own (`a b`(1)), and writes a
+    # backtick inside a name as \` (`a\`b`(1)). Escape as .display_label()
+    # does for a name head, backslashes first and then backticks, so the
+    # label's backticks stay balanced and every escape reads one way. The
+    # cut in .deparse_short() comes first, so it splits no escape made here.
+    head_text <- gsub("\\", "\\\\", .deparse_short(call_head), fixed = TRUE)
     return(sprintf(
       paste0(
         "The call head `%s` is not a function name; only eml(l, r) ",
         "calls are part of the EML grammar."
       ),
-      gsub("`", "\\`", .deparse_short(call_head), fixed = TRUE)
+      gsub("`", "\\`", head_text, fixed = TRUE)
     ))
   }
   head_name <- as.character(call_head)

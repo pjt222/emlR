@@ -448,6 +448,23 @@ test_that("each violation class gets its targeted reason", {
     )),
     "The call head `\\`a b\\`(1)` is not a function name", fixed = TRUE
   )
+  # deparse() writes a backtick inside a name as \`; its backslash is
+  # doubled before the backticks are escaped, so `a\`b`(1) shows as
+  # \`a\\\`b\`(1), not the ambiguous \`a\\`b\`(1).
+  expect_match(
+    grammar_error_message(eml_K(
+      as.call(list(as.call(list(as.name("a`b"), 1)), 2))
+    )),
+    "The call head `\\`a\\\\\\`b\\`(1)` is not a function name", fixed = TRUE
+  )
+  # The 60-character cut can fall inside deparse's own \`. The backslash
+  # left before the marker is doubled too, so it cannot escape anything.
+  cut_head <- as.call(list(as.name(paste0(strrep("a", 58), "`b"))))
+  expect_match(
+    grammar_error_message(eml_K(as.call(list(cut_head, 1)))),
+    paste0("The call head `\\`", strrep("a", 58), "\\\\ ...` is not"),
+    fixed = TRUE
+  )
   expect_match(
     grammar_error_message(eml_eval(call("eml", "x", 1))),
     "use eml_var(\"x\") instead", fixed = TRUE

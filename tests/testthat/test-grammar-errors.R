@@ -495,6 +495,33 @@ test_that("a negated operand gets only the fixes that accept it", {
   }
 })
 
+test_that("a unary sign with a missing operand keeps the shared message", {
+  # call("-", quote(expr = )) holds the empty symbol, which raises
+  # "argument is missing" once bound to a variable.
+  missing_operand_inputs <- list(
+    call("-", quote(expr = )),
+    call("eml", call("+", quote(expr = )), 1),
+    call("eml", call("-", call("(", quote(expr = ))), 1),
+    call("eml", call("-", call("-", quote(expr = ))), 1)
+  )
+  for (input in missing_operand_inputs) {
+    for (entry_point in list(eml_eval, compile_eml, eml_K)) {
+      expect_match(grammar_error_message(entry_point(input)),
+        "`expr` is not an EML expression.",
+        fixed = TRUE
+      )
+    }
+  }
+  expect_match(
+    grammar_error_message(eml_eval(call("-", quote(expr = )))),
+    "Unary `-` is missing its operand.", fixed = TRUE
+  )
+  expect_match(
+    grammar_error_message(eml_K(call("eml", call("+", quote(expr = )), 1))),
+    "Unary `+` is missing its operand.", fixed = TRUE
+  )
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

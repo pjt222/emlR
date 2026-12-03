@@ -313,6 +313,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(-tree_sin(x), 1)`         | offending line ends ` ...`                            |
 | `eml(1i, x)` as operand        | no spliced fix (deparses to binary `0+1i`)            |
 | `eml(+x, 1)`                   | ``drop the `+` ``                                     |
+| `call("-", quote(expr = ))`, `eml(+<missing>, 1)`, `-(<missing>)`, `-(-<missing>)` via `eml_eval`, `compile_eml`, `eml_K` | the shared message, no raw error; ``Unary `-` is missing its operand.`` |
 | `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
 | `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
 | `eml(-(x), 1)`                 | `neg_x = -(x)` (quoted as written), `tree_minus(quote(x))` |

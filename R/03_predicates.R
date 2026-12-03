@@ -237,6 +237,12 @@ is_eml_expr <- function(x) {
     return(.eml_malformed_node_reason(x, n_args))
   }
   if (head_name %in% c("-", "+") && n_args == 1L) {
+    # call("-", quote(expr = )): the empty symbol is tested in place, as
+    # in .is_eml_node(); passed on as `operand`, it would raise "argument
+    # is missing" at its first use.
+    if (identical(x[[2L]], quote(expr = ))) {
+      return(sprintf("Unary `%s` is missing its operand.", head_name))
+    }
     return(.eml_unary_violation_reason(head_name, x[[2L]], evaluates))
   }
   if (identical(head_name, "(")) {
@@ -329,10 +335,14 @@ is_eml_expr <- function(x) {
   # negation.
   literal_operand <- operand
   saw_parentheses <- FALSE
+  # Neither loop below descends into an empty symbol, as in -(()) built
+  # with call("(", quote(expr = )): bound to a variable, it would raise
+  # "argument is missing".
   while (is.call(literal_operand) && length(literal_operand) == 2L &&
     (identical(literal_operand[[1L]], as.name("(")) ||
       identical(literal_operand[[1L]], as.name("-")) ||
-      identical(literal_operand[[1L]], as.name("+")))) {
+      identical(literal_operand[[1L]], as.name("+"))) &&
+    !identical(literal_operand[[2L]], quote(expr = ))) {
     saw_parentheses <- saw_parentheses ||
       identical(literal_operand[[1L]], as.name("("))
     literal_operand <- literal_operand[[2L]]
@@ -363,7 +373,8 @@ is_eml_expr <- function(x) {
   # Parentheses only group: -(x) negates x, so the variable name and the
   # tree_minus() fix below name x and can offer tree_minus(quote(x)).
   while (is.call(operand) && length(operand) == 2L &&
-    identical(operand[[1L]], as.name("("))) {
+    identical(operand[[1L]], as.name("(")) &&
+    !identical(operand[[2L]], quote(expr = ))) {
     operand <- operand[[2L]]
   }
   message_text <- paste0(

@@ -314,10 +314,18 @@ test_that("a negation in parentheses is advised on the inner operand", {
 
 test_that("the exact route offers only code that parses", {
   # deparse() shows U+2028 in a backticked name as \u2028, which the
-  # parser rejects inside backticks.
+  # parser rejects inside backticks. That is R's behaviour, not the
+  # package's: an R that parses it leaves nothing here to test.
   skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
   separator_name <- as.name(paste0("a", intToUtf8(0x2028), "b"))
-  expect_error(str2lang(deparse(call("-", separator_name), backtick = TRUE)))
+  separator_parses <- tryCatch(
+    {
+      str2lang(deparse(call("-", separator_name), backtick = TRUE))
+      TRUE
+    },
+    error = function(e) FALSE
+  )
+  skip_if(separator_parses, "this R parses \\u2028 inside backticks")
   separator_message <- grammar_error_message(
     eml_eval(call("eml", call("-", separator_name), 1))
   )

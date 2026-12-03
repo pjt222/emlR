@@ -412,14 +412,23 @@ is_eml_expr <- function(x) {
 # short one-line deparse, the advice is given without code.
 .exact_route_text <- function(negation_node, operand) {
   negation_text <- .deparse_for_hint(negation_node)
-  # deparse() writes some characters in a backticked name as \uXXXX,
-  # which the parser rejects ("\uxxxx sequences not supported inside
-  # backticks"; U+2028 does this). Code that does not parse is not
-  # offered. Parsing is the whole test: -(x + 1) parses back with an
-  # extra `(` node, so comparing trees would reject good code.
-  if (!is.null(negation_text) &&
-    is.null(tryCatch(str2lang(negation_text), error = function(e) NULL))) {
-    negation_text <- NULL
+  # deparse() does not always give back the tree it was handed. It writes
+  # some characters in a backticked name as \uXXXX, which the parser
+  # rejects ("\uxxxx sequences not supported inside backticks"; U+2028
+  # does this). It also writes the number -1 inside `^` without
+  # parentheses, so -((-1)^2) built with that number reads -(-1^2), which
+  # parses but is 1, not -1. Code is offered only when it parses back to
+  # the same negation, up to the grouping that deparse() rewrites.
+  if (!is.null(negation_text)) {
+    parsed_negation <- tryCatch(
+      str2lang(negation_text),
+      error = function(e) NULL
+    )
+    if (is.null(parsed_negation) || !identical(
+      .without_grouping(parsed_negation), .without_grouping(negation_node)
+    )) {
+      negation_text <- NULL
+    }
   }
   if (is.null(negation_text)) {
     return(paste0(
@@ -441,6 +450,49 @@ is_eml_expr <- function(x) {
     ),
     negation_text, negation_text, variable_name, negation_text
   )
+}
+
+# `x` with each `(` node replaced by its content and each unary or binary
+# +/- whose operands are all numeric/complex literals folded to its value.
+# A faithful deparse and parse differs from the original only in these:
+# deparse() adds parentheses, writes a negative number as -n, and writes
+# a complex number as re+imi. Only literals are folded; no name or call
+# is ever evaluated. Called only on code whose deparse fits on one short
+# line, so the recursion is shallow.
+.without_grouping <- function(x) {
+  if (!is.call(x)) {
+    return(x)
+  }
+  # Children are read in place, x[[i]], never bound to a variable: the
+  # empty symbol of a missing argument signals "argument is missing" once
+  # bound (see .is_eml_node()). list() keeps a NULL child in its slot.
+  for (i in seq_along(x)) {
+    if (!identical(x[[i]], quote(expr = ))) {
+      x[i] <- list(.without_grouping(x[[i]]))
+    }
+  }
+  n_operands <- length(x) - 1L
+  if (identical(x[[1L]], as.name("(")) && n_operands == 1L &&
+    !identical(x[[2L]], quote(expr = ))) {
+    return(x[[2L]])
+  }
+  is_minus <- identical(x[[1L]], as.name("-"))
+  if (!(is_minus || identical(x[[1L]], as.name("+"))) ||
+    !n_operands %in% 1:2) {
+    return(x)
+  }
+  for (i in seq_len(n_operands) + 1L) {
+    if (!(is.numeric(x[[i]]) || is.complex(x[[i]])) || length(x[[i]]) != 1L) {
+      return(x)
+    }
+  }
+  if (n_operands == 1L) {
+    if (is_minus) -x[[2L]] else x[[2L]]
+  } else if (is_minus) {
+    x[[2L]] - x[[3L]]
+  } else {
+    x[[2L]] + x[[3L]]
+  }
 }
 
 # A copy-pasteable `tree_minus(quote(<operand>))`, or NULL when none can

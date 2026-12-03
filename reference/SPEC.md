@@ -129,10 +129,13 @@ fix where one exists. For example:
   `vars = list(neg_x = -(x))` and `tree_minus(quote(x))`). A string
   operand gets no exact route (`-"a"` cannot be evaluated). Code is
   spliced into a message only when its deparse fits on one line, holds
-  no Unicode format character, and parses. `tree_minus(quote(<operand>))` also
-  needs a valid EML operand that parses back to a valid tree; the exact
-  route's operand need not be EML (`-(x + 1)` gives
-  `vars = list(neg_value = -(x + 1))`).
+  no Unicode format character, and parses. The exact route's code must
+  also parse back to the same negation, up to the parentheses, negative
+  numbers and complex constants that `deparse()` rewrites: built with
+  the number -1, `-((-1)^2)` deparses as `-(-1^2)`, which is 1, and gets
+  no code. Its operand need not be EML (`-(x + 1)` gives
+  `vars = list(neg_value = -(x + 1))`). `tree_minus(quote(<operand>))`
+  also needs a valid EML operand that parses back to a valid tree.
 - A sign on a literal reached through any mix of parentheses and
   further signs (`-(1)`, `-(-1)`, `--1`, `---1`, `-(-(1))`) asks for one
   signed literal instead.

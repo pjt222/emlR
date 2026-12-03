@@ -320,6 +320,50 @@ test_that("the exact route offers only code that parses", {
   expect_false(grepl("vars = list(", separator_message, fixed = TRUE))
 })
 
+test_that("the exact route offers only code that gives the negation's value", {
+  # Built with the number -1, -((-1)^2) deparses as -(-1^2), which parses
+  # but is 1, not -1. A double that needs 17 digits deparses rounded.
+  # Neither gets code.
+  unbracketed_power <- call("-", call("(", call("^", -1, 2)))
+  expect_identical(deparse(unbracketed_power), "-(-1^2)")
+  expect_identical(eval(str2lang("-(-1^2)")), 1)
+  withheld_negations <- list(
+    unbracketed_power, call("-", call("*", quote(x), 1 / 3))
+  )
+  for (negation in withheld_negations) {
+    for (evaluator in list(eml_eval, compile_eml)) {
+      message_text <- grammar_error_message(
+        evaluator(call("eml", negation, 1))
+      )
+      expect_match(message_text,
+        "replace the negation with a new variable bound to its value",
+        fixed = TRUE
+      )
+      expect_false(grepl("vars = list(", message_text, fixed = TRUE))
+    }
+  }
+  # What deparse() rewrites without changing the value keeps its code:
+  # parentheses it adds (-(x + 1) built without them), a complex constant
+  # written as 0+1i, and the number -2.5 written as the call -2.5.
+  # Following each route gives the negation's value.
+  route_env <- list(x = 2, f = function(v) v * 3)
+  kept_negations <- list(
+    call("-", call("+", quote(x), 1)),
+    quote(-(x + 1i)),
+    call("-", call("f", -2.5))
+  )
+  for (negation in kept_negations) {
+    message_text <- grammar_error_message(eml_eval(call("eml", negation, 1)))
+    vars_text <- regmatches(message_text, regexpr(
+      "vars = list\\(.*\\)(?=\\. To keep)", message_text,
+      perl = TRUE
+    ))
+    expect_length(vars_text, 1L)
+    route_vars <- eval(str2lang(sub("^vars = ", "", vars_text)), route_env)
+    expect_identical(route_vars[[1L]], eval(negation, route_env))
+  }
+})
+
 test_that("a negated string gets no exact route", {
   # Binding -"a" would fail in R itself; tree_minus("a") still works.
   string_message <- grammar_error_message(

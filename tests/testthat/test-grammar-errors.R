@@ -432,30 +432,67 @@ test_that("a negated string gets no exact route", {
   expect_true(is_eml_expr(tree_minus("a")))
 })
 
-test_that("a negated object that is not code or a number gets no fix", {
-  # R's unary minus rejects NULL, a list and a function, and tree_minus()
-  # rejects all three, so the message names the operand's own problem.
+test_that("a negated operand gets only the fixes that accept it", {
+  # R's unary minus rejects NULL, a list, a function and strings, and
+  # tree_minus() rejects all of these but a single non-empty string, so
+  # the message names the operand's own problem.
   expect_error(eval(call("-", NULL)))
   expect_error(tree_minus(NULL))
-  for (operand in list(NULL, list(), mean)) {
-    for (negation in list(call("-", operand), call("-", call("(", operand)))) {
+  expect_error(tree_minus(""))
+  neither_cases <- list(
+    list(operand = NULL, reason = "An object of class `NULL` cannot appear"),
+    list(operand = list(), reason = "An object of class `list` cannot appear"),
+    list(operand = mean, reason = "An object of class `function` cannot"),
+    list(operand = "", reason = "A character string is not an EML expression"),
+    list(
+      operand = c("a", "b"),
+      reason = "An object of class `character` cannot appear"
+    ),
+    # A classed vector: its own Ops method decides, and as.roman's fails.
+    list(
+      operand = as.roman(c(1, 2)),
+      reason = "A literal must be a single number; this one has length 2."
+    )
+  )
+  expect_error(eval(call("-", as.roman(c(1, 2)))))
+  for (case in neither_cases) {
+    for (negation in list(
+      call("-", case$operand), call("-", call("(", case$operand))
+    )) {
       for (entry_point in list(eml_eval, compile_eml, eml_K)) {
         message_text <- grammar_error_message(
           entry_point(call("eml", negation, 1))
         )
-        expect_match(message_text, "cannot appear in an EML expression.",
-          fixed = TRUE
-        )
+        expect_match(message_text, case$reason, fixed = TRUE)
         expect_false(grepl("vars", message_text, fixed = TRUE))
         expect_false(grepl("tree_minus", message_text, fixed = TRUE))
       }
     }
   }
-  # A logical keeps the exact route: -TRUE is -1L.
-  expect_match(
-    grammar_error_message(eml_eval(call("eml", call("-", TRUE), 1))),
-    "vars = list(neg_value = -TRUE)", fixed = TRUE
+  # R negates a logical and a longer vector (-TRUE is -1L), so the
+  # evaluators keep the exact route; tree_minus() takes a single number
+  # only, so it is not offered, and the inspectors give the operand's
+  # own reason.
+  expect_error(tree_minus(TRUE))
+  route_cases <- list(
+    list(
+      operand = TRUE, route = "vars = list(neg_value = -TRUE)",
+      reason = "An object of class `logical` cannot appear"
+    ),
+    list(
+      operand = c(1, 2), route = "replace the negation with a new variable",
+      reason = "A literal must be a single number; this one has length 2."
+    )
   )
+  for (case in route_cases) {
+    input <- call("eml", call("-", case$operand), 1)
+    evaluator_message <- grammar_error_message(eml_eval(input))
+    expect_match(evaluator_message, case$route, fixed = TRUE)
+    expect_false(grepl("tree_minus", evaluator_message, fixed = TRUE))
+    inspector_message <- grammar_error_message(eml_K(input))
+    expect_match(inspector_message, case$reason, fixed = TRUE)
+    expect_false(grepl("tree_minus", inspector_message, fixed = TRUE))
+  }
 })
 
 test_that("unary minus on an invalid operand gives no spliced fix", {

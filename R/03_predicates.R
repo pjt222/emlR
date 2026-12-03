@@ -370,13 +370,31 @@ is_eml_expr <- function(x) {
     "Unary `-` is accepted only on a numeric literal such as `-1`; ",
     "on anything else it is base-R negation, not an EML node."
   )
-  # NULL, a list, a function and other objects that are neither code nor
-  # a number, logical or string: R's unary minus rejects NULL, lists and
-  # functions, and tree_minus() rejects all of them, so neither fix below
-  # exists. The operand cannot appear in a tree at all; say that instead.
-  if (!(is.name(operand) || is.call(operand) || is.numeric(operand) ||
-    is.complex(operand) || is.logical(operand) || is.character(operand))) {
+  # The two fixes take different operands. The exact route binds the
+  # negation through `vars`, so it needs a value R's unary minus takes: a
+  # name or call (whose value is not known here) or a plain numeric,
+  # complex or logical vector; -"a" and -NULL fail in R itself. The
+  # inspectors never evaluate, so a route through `vars` means nothing to
+  # them. tree_minus() goes through as_eml_expr(), which takes a name, a
+  # call, a single number or a single non-empty string ("a" names the
+  # variable a). It is asked directly, so the two cannot drift apart.
+  has_exact_route <- evaluates && (is.name(operand) || is.call(operand) ||
+    ((is.numeric(operand) || is.complex(operand) || is.logical(operand)) &&
+      !is.object(operand)))
+  has_tree_minus <- tryCatch(
+    {
+      as_eml_expr(operand)
+      TRUE
+    },
+    error = function(e) FALSE
+  )
+  # Where neither applies (NULL, a list, a function, an empty string), the
+  # operand cannot appear in a tree at all; say that instead.
+  if (!has_exact_route && !has_tree_minus) {
     return(paste(message_text, .eml_violation_reason(operand, evaluates)))
+  }
+  if (!has_tree_minus) {
+    return(paste(message_text, .exact_route_text(negation_node, operand)))
   }
   # tree_minus() is the catalog's 0 - log(exp(x)), not exact negation, so
   # recommending it first, or without its domain, would trade an error
@@ -390,11 +408,8 @@ is_eml_expr <- function(x) {
     "Im(x) into (-pi, pi]."
   )
   fix_text <- .tree_minus_fix(operand)
-  # A string operand has no exact route: binding -"a" fails in R itself.
-  # tree_minus("a") still builds the negation of the variable a.
-  if (!evaluates || is.character(operand)) {
-    # The inspectors never evaluate, so a route through `vars` means
-    # nothing to them. What they measure is a pure-EML tree in the
+  if (!has_exact_route) {
+    # What the inspectors measure is a pure-EML tree in the
     # input's own variables; eml(-x, 1) has no such measure, and only a
     # construction such as tree_minus() gives it one (eml_K of
     # eml_node(tree_minus("x"), 1) is 19). Binding neg_x instead gives a

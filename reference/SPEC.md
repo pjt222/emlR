@@ -126,11 +126,14 @@ fix where one exists. For example:
   `tree_minus()` fix look through parentheses around the operand, while
   the exact route quotes the negation as written, so the code it says
   to replace is the code on the offending line (`-(x)` gets
-  `vars = list(neg_x = -(x))` and `tree_minus(quote(x))`). A string
-  operand gets no exact route (`-"a"` cannot be evaluated). An operand
-  that is neither code nor a number, logical or string (`NULL`, a list,
-  a function) gets neither fix, since `tree_minus()` rejects it too;
-  the message gives the operand's own reason instead. Code is
+  `vars = list(neg_x = -(x))` and `tree_minus(quote(x))`). The two
+  fixes are offered separately. The exact route needs a value R's unary
+  minus takes: a name, a call, or a plain numeric, complex or logical
+  vector, so `-"a"` gets none. `tree_minus()` is offered only where
+  `as_eml_expr()` accepts the operand: a name, a call, a single number
+  or a single non-empty string, so `-TRUE` gets only the exact route.
+  With neither (`NULL`, a list, a function, `""`), the message gives the
+  operand's own reason instead. Code is
   spliced into a message only when its deparse fits on one line, holds
   no Unicode format character, and parses. The exact route's code must
   also parse back to the same negation, up to the parentheses, negative

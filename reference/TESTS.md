@@ -392,8 +392,10 @@ Plus:
   exactly, 61 characters with its marker), and neither reaches a code
   hint. The
   exact route from `eml_eval` and `compile_eml` falls back to its
-  generic wording, and the `tree_minus()` fix is withheld for a U+200B
-  name that would parse back.
+  generic wording for a U+202E name, which the parser rejects, and for a
+  U+200B name, which parses back, so only the format-character check
+  withholds it. The `tree_minus()` fix is withheld for the U+200B name
+  too.
 - **Invalid encoding** (UTF-8 locales only): a symbol with the byte
   `0xe9` keeps the shared message, and the offending line shows the
   node with that byte as `<e9>`, whether the symbol is the operand of

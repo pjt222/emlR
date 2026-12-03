@@ -642,18 +642,20 @@ test_that("format characters are escaped in the message, never spliced", {
     paste0("Offending subexpression: `", strrep("<U+200B>", 7), " ...")
   )
 
-  # The exact route has no parse-back check of its own, so only the
-  # format-character check keeps the override out of it.
-  rlo_operand <- call("eml", call("-", as.name(rlo_name)), 1)
-  for (message_text in list(
-    grammar_error_message(eml_eval(rlo_operand)),
-    grammar_error_message(compile_eml(rlo_operand))
-  )) {
-    expect_false(has_format_char(message_text))
-    expect_match(message_text,
-      "replace the negation with a new variable bound to its value",
-      fixed = TRUE
-    )
+  # The exact route parses its code back, and the parser rejects U+202E,
+  # so the override is withheld by that check too. A zero-width space
+  # parses back to the same name, so only the format-character check
+  # keeps it out of the exact route: both run through both evaluators.
+  for (format_name in c(rlo_name, zwsp_name)) {
+    format_operand <- call("eml", call("-", as.name(format_name)), 1)
+    for (evaluator in list(eml_eval, compile_eml)) {
+      message_text <- grammar_error_message(evaluator(format_operand))
+      expect_false(has_format_char(message_text))
+      expect_match(message_text,
+        "replace the negation with a new variable bound to its value",
+        fixed = TRUE
+      )
+    }
   }
 
   # A zero-width space parses (the parser refuses only bidi characters),

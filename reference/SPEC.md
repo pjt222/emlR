@@ -146,6 +146,10 @@ fix where one exists. For example:
   change a value or a branch. Its operand need not be EML (`-(x + 1)` gives
   `vars = list(neg_value = -(x + 1))`). `tree_minus(quote(<operand>))`
   also needs a valid EML operand that parses back to a valid tree.
+- A unary sign with no operand, as built by `call("-", quote(expr = ))`,
+  alone or reached through parentheses and further signs, reports
+  "Unary `-` is missing its operand.", naming the sign nearest the
+  empty symbol, and offers no fix.
 - A sign on a literal reached through any mix of parentheses and
   further signs (`-(1)`, `-(-1)`, `--1`, `---1`, `-(-(1))`) asks for one
   signed literal instead.

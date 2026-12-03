@@ -336,17 +336,31 @@ is_eml_expr <- function(x) {
   # negation.
   literal_operand <- operand
   saw_parentheses <- FALSE
-  # Neither loop below descends into an empty symbol, as in -(()) built
-  # with call("(", quote(expr = )): bound to a variable, it would raise
+  nearest_sign <- sign_name
+  # The loop stops before an empty symbol, as in -(<missing>) built with
+  # call("(", quote(expr = )): bound to a variable, it would raise
   # "argument is missing".
   while (is.call(literal_operand) && length(literal_operand) == 2L &&
     (identical(literal_operand[[1L]], as.name("(")) ||
       identical(literal_operand[[1L]], as.name("-")) ||
       identical(literal_operand[[1L]], as.name("+"))) &&
     !identical(literal_operand[[2L]], quote(expr = ))) {
-    saw_parentheses <- saw_parentheses ||
-      identical(literal_operand[[1L]], as.name("("))
+    if (identical(literal_operand[[1L]], as.name("("))) {
+      saw_parentheses <- TRUE
+    } else {
+      nearest_sign <- as.character(literal_operand[[1L]])
+    }
     literal_operand <- literal_operand[[2L]]
+  }
+  # Stopped there: the sign nearest the empty symbol has no operand, so
+  # neither fix below has anything to bind or wrap. In -(-<missing>) that
+  # is the inner sign, in -(+(<missing>)) the `+`.
+  if (is.call(literal_operand) && length(literal_operand) == 2L &&
+    identical(literal_operand[[2L]], quote(expr = ))) {
+    if (!identical(literal_operand[[1L]], as.name("("))) {
+      nearest_sign <- as.character(literal_operand[[1L]])
+    }
+    return(sprintf("Unary `%s` is missing its operand.", nearest_sign))
   }
   if (is_eml_const(literal_operand)) {
     if (saw_parentheses) {
@@ -373,9 +387,10 @@ is_eml_expr <- function(x) {
   negation_node <- call("-", operand)
   # Parentheses only group: -(x) negates x, so the variable name and the
   # tree_minus() fix below name x and can offer tree_minus(quote(x)).
+  # These parentheses are a prefix of the chain the literal loop walked,
+  # so an empty symbol inside them has already returned above.
   while (is.call(operand) && length(operand) == 2L &&
-    identical(operand[[1L]], as.name("(")) &&
-    !identical(operand[[2L]], quote(expr = ))) {
+    identical(operand[[1L]], as.name("("))) {
     operand <- operand[[2L]]
   }
   message_text <- paste0(

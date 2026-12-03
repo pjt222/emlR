@@ -512,29 +512,43 @@ test_that("a negated operand gets only the fixes that accept it", {
 
 test_that("a unary sign with a missing operand keeps the shared message", {
   # call("-", quote(expr = )) holds the empty symbol, which raises
-  # "argument is missing" once bound to a variable.
-  missing_operand_inputs <- list(
-    call("-", quote(expr = )),
-    call("eml", call("+", quote(expr = )), 1),
-    call("eml", call("-", call("(", quote(expr = ))), 1),
-    call("eml", call("-", call("-", quote(expr = ))), 1)
+  # "argument is missing" once bound to a variable. The message names
+  # the sign nearest it, and offers no fix: there is nothing to bind or
+  # to wrap in tree_minus().
+  missing_operand_cases <- list(
+    list(input = call("-", quote(expr = )), sign = "-"),
+    list(input = call("eml", call("+", quote(expr = )), 1), sign = "+"),
+    list(
+      input = call("eml", call("-", call("(", quote(expr = ))), 1),
+      sign = "-"
+    ),
+    list(
+      input = call("eml", call("-", call("-", quote(expr = ))), 1),
+      sign = "-"
+    ),
+    list(
+      input = call("eml", call("-", call("+", quote(expr = ))), 1),
+      sign = "+"
+    ),
+    list(
+      input = call("eml", call("-", call("+", call("(", quote(expr = )))), 1),
+      sign = "+"
+    )
   )
-  for (input in missing_operand_inputs) {
+  for (case in missing_operand_cases) {
     for (entry_point in list(eml_eval, compile_eml, eml_K)) {
-      expect_match(grammar_error_message(entry_point(input)),
-        "`expr` is not an EML expression.",
+      message_text <- grammar_error_message(entry_point(case$input))
+      expect_match(message_text, "`expr` is not an EML expression.",
         fixed = TRUE
       )
+      expect_match(message_text,
+        sprintf("Unary `%s` is missing its operand.", case$sign),
+        fixed = TRUE
+      )
+      expect_false(grepl("vars", message_text, fixed = TRUE))
+      expect_false(grepl("tree_minus", message_text, fixed = TRUE))
     }
   }
-  expect_match(
-    grammar_error_message(eml_eval(call("-", quote(expr = )))),
-    "Unary `-` is missing its operand.", fixed = TRUE
-  )
-  expect_match(
-    grammar_error_message(eml_K(call("eml", call("+", quote(expr = )), 1))),
-    "Unary `+` is missing its operand.", fixed = TRUE
-  )
 })
 
 test_that("unary minus on an invalid operand gives no spliced fix", {

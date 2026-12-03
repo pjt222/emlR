@@ -338,13 +338,15 @@ test_that("the exact route offers only code that parses", {
 
 test_that("the exact route offers only code that gives the negation's value", {
   # Built with the number -1, -((-1)^2) deparses as -(-1^2), which parses
-  # but is 1, not -1. A double that needs 17 digits deparses rounded.
-  # Neither gets code.
+  # but is 1, not -1. A double that needs 17 digits deparses rounded. The
+  # number -0 deparses as 0, and the sign shows: eml(1, -0) is Inf-3.14i.
+  # None gets code.
   unbracketed_power <- call("-", call("(", call("^", -1, 2)))
   expect_identical(deparse(unbracketed_power), "-(-1^2)")
   expect_identical(eval(str2lang("-(-1^2)")), 1)
   withheld_negations <- list(
-    unbracketed_power, call("-", call("*", quote(x), 1 / 3))
+    unbracketed_power, call("-", call("*", quote(x), 1 / 3)),
+    call("-", call("*", quote(x), -0))
   )
   for (negation in withheld_negations) {
     for (evaluator in list(eml_eval, compile_eml)) {

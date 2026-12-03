@@ -460,13 +460,16 @@ is_eml_expr <- function(x) {
   # parentheses, so -((-1)^2) built with that number reads -(-1^2), which
   # parses but is 1, not -1. Code is offered only when it parses back to
   # the same negation, up to the grouping that deparse() rewrites.
+  # num.eq = FALSE tells -0 from 0: deparse() writes the number -0 as 0,
+  # and the sign shows, e.g. eml(1, -0) is Inf-3.14i, eml(1, 0) Inf+0i.
   if (!is.null(negation_text)) {
     parsed_negation <- tryCatch(
       str2lang(negation_text),
       error = function(e) NULL
     )
     if (is.null(parsed_negation) || !identical(
-      .without_grouping(parsed_negation), .without_grouping(negation_node)
+      .without_grouping(parsed_negation), .without_grouping(negation_node),
+      num.eq = FALSE
     )) {
       negation_text <- NULL
     }

@@ -336,13 +336,20 @@ test_that("the exact route offers only code that parses", {
   expect_false(grepl("vars = list(", separator_message, fixed = TRUE))
 })
 
-test_that("the exact route offers only code that gives the negation's value", {
+test_that("the exact route withholds code whose deparse means another value", {
   # Built with the number -1, -((-1)^2) deparses as -(-1^2), which parses
   # but is 1, not -1. A double that needs 17 digits deparses rounded. The
   # number -0 deparses as 0, and the sign shows: eml(1, -0) is Inf-3.14i.
-  # None gets code.
+  # None gets code. That rests on R's deparse(), not on the package: an R
+  # that brackets the negative base, writes 17 digits or keeps the sign
+  # gives the value back, and the code would rightly be offered there.
   unbracketed_power <- call("-", call("(", call("^", -1, 2)))
-  expect_identical(deparse(unbracketed_power), "-(-1^2)")
+  skip_if(
+    !identical(deparse(unbracketed_power), "-(-1^2)") ||
+      identical(str2lang(deparse(1 / 3)), 1 / 3) ||
+      !identical(deparse(-0), "0"),
+    "this R's deparse() gives these values back"
+  )
   expect_identical(eval(str2lang("-(-1^2)")), 1)
   withheld_negations <- list(
     unbracketed_power, call("-", call("*", quote(x), 1 / 3)),
@@ -360,6 +367,9 @@ test_that("the exact route offers only code that gives the negation's value", {
       expect_false(grepl("vars = list(", message_text, fixed = TRUE))
     }
   }
+})
+
+test_that("the exact route keeps code whose deparse keeps the value", {
   # What deparse() rewrites without changing the value keeps its code:
   # parentheses it adds (-(x + 1) built without them), a complex constant
   # written as 0+1i, and the number -2.5 written as the call -2.5.

@@ -44,7 +44,8 @@ first offending subexpression and, where one exists, a fix.
 \code{\link[=compile_eml]{compile_eml()}}, \code{\link[=eml_K]{eml_K()}}, \code{\link[=eml_depth]{eml_depth()}}, \code{\link[=eml_rpn]{eml_rpn()}} and
 \code{\link[=eml_leafcount]{eml_leafcount()}} report violations in the same format. The four
 inspectors never evaluate the tree, so for a unary minus they offer
-only \code{\link[=tree_minus]{tree_minus()}}.
+only \code{\link[=tree_minus]{tree_minus()}}, and only where it accepts the operand; otherwise
+they name the operand's own problem.
 }
 \examples{
 # exp(2)

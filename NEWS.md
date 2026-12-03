@@ -53,7 +53,7 @@ generates all elementary functions on the principal branch.
   variable. It then offers `tree_minus(quote(x))` for a tree that must
   stay pure EML, and says where that construction equals `-x`. The four
   inspectors offer only `tree_minus()`, since they never evaluate the
-  tree.
+  tree, and only where it accepts the operand.
 * An `eml()` node needs exactly two positional arguments. `eml(x, )`
   and named forms such as `eml(y = 2, x = 0)` are rejected by
   `is_eml_expr()` and the six entry points above. Argument names are

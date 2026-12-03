@@ -29,7 +29,8 @@
 #' [compile_eml()], [eml_K()], [eml_depth()], [eml_rpn()] and
 #' [eml_leafcount()] report violations in the same format. The four
 #' inspectors never evaluate the tree, so for a unary minus they offer
-#' only [tree_minus()].
+#' only [tree_minus()], and only where it accepts the operand; otherwise
+#' they name the operand's own problem.
 #'
 #' @param expr an EML expression.
 #' @param vars named list of variable bindings, e.g. `list(x = 2)`.

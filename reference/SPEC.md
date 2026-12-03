@@ -122,7 +122,9 @@ fix where one exists. For example:
   `tree_minus(quote(<operand>))` for a tree that must stay pure EML, and
   says that `tree_minus()` equals `-x` only where `log(exp(x)) = x`. The
   four inspectors never evaluate the tree, so they offer only
-  `tree_minus()` and the caveat. The variable name and the
+  `tree_minus()` and the caveat, and only where `tree_minus()` accepts
+  the operand; otherwise they give the operand's own reason. The
+  variable name and the
   `tree_minus()` fix look through parentheses around the operand, while
   the exact route quotes the negation as written, so the code it says
   to replace is the code on the offending line (`-(x)` gets

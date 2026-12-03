@@ -419,7 +419,8 @@ test_that("the exact-route comparison folds only plain literals, silently", {
     }
   }
   # The Ops method itself never runs, whatever it does. The class is
-  # unique to this test, so the registration touches nothing else.
+  # unique to this test, so the method, which stays registered for the
+  # rest of the session, applies to no other object.
   ops_calls <- 0L
   registerS3method("Ops", "emlr_ops_probe", function(e1, e2) {
     ops_calls <<- ops_calls + 1L

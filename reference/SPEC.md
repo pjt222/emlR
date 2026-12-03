@@ -141,7 +141,9 @@ fix where one exists. For example:
   also parse back to the same negation, up to the parentheses, negative
   numbers and complex constants that `deparse()` rewrites: built with
   the number -1, `-((-1)^2)` deparses as `-(-1^2)`, which is 1, and gets
-  no code. Its operand need not be EML (`-(x + 1)` gives
+  no code. Zeros are told apart by sign, including either part of a
+  complex number, since `deparse()` writes -0 as 0 and the sign can
+  change a value or a branch. Its operand need not be EML (`-(x + 1)` gives
   `vars = list(neg_value = -(x + 1))`). `tree_minus(quote(<operand>))`
   also needs a valid EML operand that parses back to a valid tree.
 - A sign on a literal reached through any mix of parentheses and

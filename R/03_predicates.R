@@ -463,6 +463,9 @@ is_eml_expr <- function(x) {
   # the same negation, up to the grouping that deparse() rewrites.
   # num.eq = FALSE tells -0 from 0: deparse() writes the number -0 as 0,
   # and the sign shows, e.g. eml(1, -0) is Inf-3.14i, eml(1, 0) Inf+0i.
+  # The same holds for either part of a complex number: the number
+  # complex(real = 1, imaginary = -0) deparses as 1+0i, and log() of
+  # its negation is 0+3.14i, of -(1+0i) 0-3.14i.
   if (!is.null(negation_text)) {
     parsed_negation <- tryCatch(
       str2lang(negation_text),

@@ -637,7 +637,9 @@ is_eml_expr <- function(x) {
 # function or data frame passed as `expr` cannot flood the error. It does
 # not bound the work: deparse() still recurses through the whole node,
 # and a node deep enough (depth 50000 with an 8 MB C stack, measured)
-# crashes R with a C stack overflow that tryCatch cannot catch.
+# aborts to top level with "segfault from C stack overflow", which
+# tryCatch() cannot catch: Rscript halts with status 1, and an
+# interactive session returns to the prompt.
 # deparse() has already escaped control characters; format characters
 # are escaped here, before the cut, so they count towards the bound.
 .deparse_short <- function(x, max_chars = 60L) {

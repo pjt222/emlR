@@ -501,9 +501,12 @@ is_eml_expr <- function(x) {
 # These undo the rewrites that keep the value: deparse() adds
 # parentheses, writes a negative number as -n, and writes a complex
 # number as re+imi. Any other difference counts as another meaning, and
-# the code is withheld. Only plain literals are folded; no name, call or
-# classed object is ever evaluated. Called only on code whose deparse
-# fits on one short line, so the recursion is shallow.
+# the code is withheld. Inside quoted code a `(` is data, not grouping,
+# so there dropping it can hide a change: built without one,
+# -length(quote((a + b) * c)[[2L]]) gets code worth -2, not -3. Such
+# input is contrived and accepted. Only plain literals are folded; no
+# name, call or classed object is ever evaluated. Called only on code
+# whose deparse fits on one short line, so the recursion is shallow.
 .without_grouping <- function(x) {
   if (!is.call(x)) {
     return(x)

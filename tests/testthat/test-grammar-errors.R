@@ -378,6 +378,32 @@ test_that("a negated string gets no exact route", {
   expect_true(is_eml_expr(tree_minus("a")))
 })
 
+test_that("a negated object that is not code or a number gets no fix", {
+  # R's unary minus rejects NULL, a list and a function, and tree_minus()
+  # rejects all three, so the message names the operand's own problem.
+  expect_error(eval(call("-", NULL)))
+  expect_error(tree_minus(NULL))
+  for (operand in list(NULL, list(), mean)) {
+    for (negation in list(call("-", operand), call("-", call("(", operand)))) {
+      for (entry_point in list(eml_eval, compile_eml, eml_K)) {
+        message_text <- grammar_error_message(
+          entry_point(call("eml", negation, 1))
+        )
+        expect_match(message_text, "cannot appear in an EML expression.",
+          fixed = TRUE
+        )
+        expect_false(grepl("vars", message_text, fixed = TRUE))
+        expect_false(grepl("tree_minus", message_text, fixed = TRUE))
+      }
+    }
+  }
+  # A logical keeps the exact route: -TRUE is -1L.
+  expect_match(
+    grammar_error_message(eml_eval(call("eml", call("-", TRUE), 1))),
+    "vars = list(neg_value = -TRUE)", fixed = TRUE
+  )
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

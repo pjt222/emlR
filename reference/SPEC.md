@@ -127,7 +127,10 @@ fix where one exists. For example:
   the exact route quotes the negation as written, so the code it says
   to replace is the code on the offending line (`-(x)` gets
   `vars = list(neg_x = -(x))` and `tree_minus(quote(x))`). A string
-  operand gets no exact route (`-"a"` cannot be evaluated). Code is
+  operand gets no exact route (`-"a"` cannot be evaluated). An operand
+  that is neither code nor a number, logical or string (`NULL`, a list,
+  a function) gets neither fix, since `tree_minus()` rejects it too;
+  the message gives the operand's own reason instead. Code is
   spliced into a message only when its deparse fits on one line, holds
   no Unicode format character, and parses. The exact route's code must
   also parse back to the same negation, up to the parentheses, negative

@@ -319,6 +319,8 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(-((x)), 1)` via `eml_K`   | `tree_minus(quote(x))`                                |
 | `eml(-(-x), 1)`                | `in place of -(-x)` (quoted as written), no `--x`     |
 | `eml(-"a", 1)` via `eml_eval` | no `vars` route; `with tree_minus().`               |
+| `-NULL`, `-list()`, `-mean`, bare and in `(`, via `eml_eval`, `compile_eml`, `eml_K` | `cannot appear in an EML expression.`; no `vars`, no `tree_minus` |
+| `eml(-TRUE, 1)` via `eml_eval` | `vars = list(neg_value = -TRUE)`                     |
 | `` eml(-`a<U+2028>b`, 1) `` (UTF-8) | generic exact route: its deparse does not parse    |
 | `-((-1)^2)` built with the number -1, `-(x * 1/3)` | generic exact route: the deparse means another value (`-(-1^2)` is 1; 1/3 is rounded) |
 | `-(x + 1)` built without `(`, `-(x + 1i)`, `-f(-2.5)` | exact route kept; following it gives the negation's value |

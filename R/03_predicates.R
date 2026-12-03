@@ -363,6 +363,14 @@ is_eml_expr <- function(x) {
     "Unary `-` is accepted only on a numeric literal such as `-1`; ",
     "on anything else it is base-R negation, not an EML node."
   )
+  # NULL, a list, a function and other objects that are neither code nor
+  # a number, logical or string: R's unary minus rejects NULL, lists and
+  # functions, and tree_minus() rejects all of them, so neither fix below
+  # exists. The operand cannot appear in a tree at all; say that instead.
+  if (!(is.name(operand) || is.call(operand) || is.numeric(operand) ||
+    is.complex(operand) || is.logical(operand) || is.character(operand))) {
+    return(paste(message_text, .eml_violation_reason(operand, evaluates)))
+  }
   # tree_minus() is the catalog's 0 - log(exp(x)), not exact negation, so
   # recommending it first, or without its domain, would trade an error
   # for a silently wrong value (measured: tree_minus(1e-20) = 0,

@@ -294,6 +294,14 @@ test_that("a negation in parentheses is advised on the inner operand", {
     "Write the negation inside the grammar as tree_minus(quote(x)).",
     fixed = TRUE
   )
+  expect_match(
+    grammar_error_message(eml_eval(quote(eml(-((x)), 1)))),
+    paste(
+      "vars = list(neg_x = -((x))). To keep the tree pure EML instead,",
+      "write tree_minus(quote(x))."
+    ),
+    fixed = TRUE
+  )
   # Not the --x that a deparse of the stripped operand gives.
   double_message <- grammar_error_message(eml_eval(quote(eml(-(-x), 1))))
   expect_match(double_message, "Offending subexpression: -(-x)", fixed = TRUE)

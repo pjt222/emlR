@@ -316,7 +316,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
 | `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
 | `eml(-(x), 1)`                 | `neg_x = -(x)` (quoted as written), `tree_minus(quote(x))` |
-| `eml(-((x)), 1)` via `eml_K`   | `tree_minus(quote(x))`                                |
+| `eml(-((x)), 1)`               | `neg_x = -((x))` (quoted as written), `tree_minus(quote(x))`; via `eml_K`, `tree_minus(quote(x))` |
 | `eml(-(-x), 1)`                | `in place of -(-x)` (quoted as written), no `--x`     |
 | `eml(-"a", 1)` via `eml_eval` | no `vars` route; `with tree_minus().`               |
 | `-NULL`, `-list()`, `-mean`, bare and in `(`, via `eml_eval`, `compile_eml`, `eml_K` | `cannot appear in an EML expression.`; no `vars`, no `tree_minus` |

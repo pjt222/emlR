@@ -421,11 +421,13 @@ is_eml_expr <- function(x) {
   )
   fix_text <- .tree_minus_fix(operand)
   if (!has_exact_route) {
-    # What the inspectors measure is a pure-EML tree in the
-    # input's own variables; eml(-x, 1) has no such measure, and only a
-    # construction such as tree_minus() gives it one (eml_K of
+    # Two callers reach this. The inspectors measure a pure-EML tree in
+    # the input's own variables; eml(-x, 1) has no such measure, and only
+    # a construction such as tree_minus() gives it one (eml_K of
     # eml_node(tree_minus("x"), 1) is 19). Binding neg_x instead gives a
-    # tree in another variable (eml_K of eml(neg_x, 1) is 3).
+    # tree in another variable (eml_K of eml(neg_x, 1) is 3). The
+    # evaluators come here for an operand R's unary minus rejects, such
+    # as the string in -"a", which tree_minus("a") still takes.
     tree_text <- if (is.null(fix_text)) {
       "Build the negation inside the grammar with tree_minus()."
     } else {

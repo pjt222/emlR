@@ -62,7 +62,9 @@ is_eml_expr <- function(x) {
 #  fold, and send any node they cannot classify to .stop_not_eml(). The
 #  reason text is built only on the error path. Nothing here evaluates
 #  the offending node (it may be adversarial, see the eml_eval() security
-#  note); it is only deparsed.
+#  note). It is deparsed; the code a fix offers is parsed back with
+#  str2lang(), which only parses, and compared with the node; and the
+#  comparison folds +/- of literal numbers, never of a name or a call.
 # -----------------------------------------------------------------------------
 
 # First node, pre-order and left to right, that breaks the EML grammar:

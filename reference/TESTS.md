@@ -284,6 +284,135 @@ Prefer the second approach: the v1 K was wrong, document the correction.
 
 ---
 
+## T16. Grammar-violation diagnostics
+
+`tests/testthat/test-grammar-errors.R`. Every entry point that rejects a
+non-EML input (`eml_eval`, `compile_eml`, `eml_K`, `eml_depth`,
+`eml_rpn`, `eml_leafcount`) raises one error format:
+
+```
+<caller>: `expr` is not an EML expression.
+Offending subexpression: <first violation, pre-order left to right>
+<reason, with a fix where one exists>
+```
+
+| Input                          | Reason must contain                                   |
+|--------------------------------|-------------------------------------------------------|
+| `eml(-x, 1)`                   | `tree_minus(quote(x))`                                |
+| `eml(-x, 1)`, caveat           | `equals -x only where log(exp(x)) = x`                |
+| `eml(-x, 1)`, exact route      | `vars = list(neg_x = -x)`                             |
+| `eml(-x, 1)`, `eml(-(x+1), 1)` | exact route before `tree_minus(`                      |
+| `eml(1, -y)`                   | `bind -y as a new variable`, `vars = list(neg_y = -y)` |
+| `eml(-neg_x, 1)`               | `vars = list(neg_neg_x = -neg_x)`                     |
+| ``eml(-`my var`, 1)``, `eml(-(x + 1), 1)` | `neg_value` as the variable name           |
+| `eml(-x, 1)` via the 4 inspectors | `tree_minus(quote(x))` and caveat; no `vars`, no exact route |
+| `eml(-x, 1)` via `compile_eml` | `vars = list(neg_x = -x)`                             |
+| ``eml(-`my var`, 1)``          | ``tree_minus(quote(`my var`))`` (backticks kept)      |
+| `eml(-(x + 1), 1)`             | `with tree_minus().` (no spliced fix)                 |
+| `eml(-tree_sin(x), 1)`         | `with tree_minus().` (too long to splice)             |
+| `eml(-tree_sin(x), 1)`         | offending line ends ` ...`                            |
+| `eml(1i, x)` as operand        | no spliced fix (deparses to binary `0+1i`)            |
+| `eml(+x, 1)`                   | ``drop the `+` ``                                     |
+| `call("-", quote(expr = ))`, `eml(+<missing>, 1)`, `-(<missing>)`, `-(-<missing>)`, `-(+<missing>)`, `-+(<missing>)` via `eml_eval`, `compile_eml`, `eml_K` | the shared message, no raw error; ``Unary `-` is missing its operand.``, or `` `+` `` where the sign nearest the empty symbol is `+`; no `vars`, no `tree_minus` |
+| `eml(-f(a = ), 1)`, `eml(-(f(a = )), 1)`, `eml(-x$f(a = ), 1)` typed as source, and a function object as head built with `as.call()`, via `eml_eval`, `compile_eml`, `eml_K` | the negation advice in one reason line, not "missing its operand"; `eml(+f(a = ), 1)` is told to drop the `+` |
+| `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
+| `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
+| `eml(-(x), 1)`                 | `neg_x = -(x)` (quoted as written), `tree_minus(quote(x))` |
+| `eml(-((x)), 1)`               | `neg_x = -((x))` (quoted as written), `tree_minus(quote(x))`; via `eml_K`, `tree_minus(quote(x))` |
+| `eml(-(-x), 1)`                | `in place of -(-x)` (quoted as written), no `--x`     |
+| `eml(-"a", 1)` via `eml_eval` | no `vars` route; `with tree_minus().`               |
+| `-NULL`, `-list()`, `-mean`, `-""`, `-c("a", "b")`, `-as.roman(c(1, 2))`, bare and in `(`, via `eml_eval`, `compile_eml`, `eml_K` | the operand's own reason; no `vars`, no `tree_minus` |
+| `eml(-TRUE, 1)`, `eml(-c(1, 2), 1)` | `eml_eval`: exact route (`vars = list(neg_value = -TRUE)`), no `tree_minus`; `eml_K`: the operand's own reason |
+| `` eml(-`a<U+2028>b`, 1) `` (UTF-8) | generic exact route: its deparse does not parse    |
+| `-((-1)^2)` built with the number -1, `-(x * 1/3)` and `-(x * -0)` built with the numbers 1/3 and -0 | generic exact route: the deparse means another value (`-(-1^2)` is 1; 1/3 is rounded; -0 becomes 0) |
+| `-(x + 1)` built without `(`, `-(x + 1i)`, `-f(-2.5)` | exact route kept; following it gives the negation's value |
+| `-(x * -as.roman(5))`, `-(x * (2147483647L + 1L))`, `-(array(1, 1) - matrix(1))` built with those values | shared message from `eml_eval`, `compile_eml`; no warning, and no raw error where the fold fails (`non-conformable arrays`); a class's `Ops` method never runs |
+| `eml(1, eml(x + 1, 1))`        | names `x + 1`, ``Calls to `+` ``                      |
+| `+ - * / ^` (binary)           | `tree_add/sub/mul/div/pow() builds`                   |
+| `exp log sqrt sin cos` (unary) | `tree_exp/ln/sqrt/sin/cos() builds`                   |
+| `log(x, 2)`, `tan(x)`          | no constructor; `eml_catalog() lists EML constructions` |
+| `call("eml", 1, 2, 3)`         | `eml() takes exactly 2 arguments; ... has 3.`         |
+| `eml(x, )`                     | names `eml(x, )`, `eml() is missing an argument`      |
+| `eml(y = 2, x = 0)`            | `eml() arguments must be positional`                  |
+| `eml((x), 1)`                  | `Parentheses are not part of the EML grammar`         |
+| `emlR::eml(x, 1)`              | `drop the namespace prefix`                           |
+| `f()(x)`, `` `a b`(1)(2) ``    | ``The call head `f()` ``; backticks escaped: `` `\`a b\`(1)` `` |
+| a head call named ``a`b``      | backslashes doubled before backticks: `` `\`a\\\`b\`(1)` `` |
+| a head call cut inside deparse's `` \` `` | the cut's lone backslash shows doubled, before the ` ...` marker |
+| `call("eml", "x", 1)`, `"x"`   | `use eml_var("x") instead`                            |
+| ``"`my var`"``                 | `use eml_var("my var") instead`                       |
+| `"eml(x, 1)"`                  | `parse it with str2lang("eml(x, 1)")`                 |
+| `""`, `NA_character_`, `"1 +"` | `use eml_var() for a variable name` (neutral)         |
+| `parse(text = "eml(x, 1)")`    | `pass its element instead, e.g. expr[[1]]`            |
+| `expression()`, length-2 parse | `is a container, not a call`; no `expr[[1]]`          |
+| `call("eml", c(1, 2), 1)`      | `this one has length 2`                               |
+| `mean`                         | ``An object of class `function` cannot appear``       |
+| class `c("a\nb", <100 z>)`     | escaped, cut: `` `a\nb/zz...` ``, three-line format  |
+
+Plus:
+- **Accepted set:** every entry of a valid table passes `is_eml_expr()`.
+  Every entry of an invalid table fails it and still yields a node from
+  the walker, including an offending `NULL`. `is_eml_expr()` is defined
+  by that same walker, so there is no second encoding to pin. The
+  invalid table includes parentheses around a literal (`eml(-(1), 1)`,
+  `eml((1), 1)`) and around a whole valid tree (`(eml(1, 1))`). No test
+  covers the removal of the `(` binding from `eml_eval()` (`9a6dde6`):
+  the walker rejects every `(` before evaluation, so the binding cannot
+  be observed (putting it back fails 0 tests).
+- **Executable fixes:** the `tree_minus(quote(x))` text from the
+  `eml(-x, 1)` message evaluates to a tree equal to `exp(-2)` at `x = 2`.
+  `.tree_minus_fix()` is tested directly on a plain symbol, a
+  non-syntactic name, a nested `eml()` and `tree_ln`. Each fix parses to
+  a valid tree equal to `-operand` at 0.7. The `str2lang(...)` and
+  `expr[[1]]` fixes yield valid trees.
+- **`tree_minus` domain:** the caveat's values are pinned:
+  `tree_minus(1e-20) = 0`, `tree_minus(710) = -Inf`,
+  `tree_minus(-800) = Inf`, and `Im(tree_minus(4i)) = 2*pi - 4`.
+- **Constructor table:** every entry resolves to an existing function
+  with the arity it is keyed on, and all ten mapped heads are checked.
+- **Named and missing arguments:** `eml_eval`, `compile_eml` and `eml_K`
+  reject `eml(y = 2, x = 0)` with the positional reason. A head-slot
+  tag (`names(x) <- c("h", "", "")`) is not an argument name: that
+  node is valid, and eval and bytecode agree on it.
+- **Same node everywhere:** all six entry points report the same
+  `Offending subexpression:` line for multi-violation inputs. This
+  includes a nested named node, `eml(1, eml(y = 2, x = 0))`, and a
+  nested missing argument, `eml(1, eml(x, ))`. Without that, the
+  inspectors would report them differently from the gate.
+- **`eval()` hint:** `eml_eval` adds it only when the whole input is a
+  non-EML call. It is left out for a nested violation, a malformed
+  `eml()`, a parenthesised input, and a top-level unary `-x` or `+x`.
+- **Bounded output:** a 1000-row data frame deparses to one line of
+  fewer than 120 characters. A 5000-character head name keeps the
+  message under 600 characters and shows a balanced "`aaa...`" label.
+  A head name with a newline keeps the three-line format. The label's
+  60-character bound applies after escaping and cuts on whole escapes:
+  80 `"\001"` characters show as fifteen `\001` escapes, and a `\n` that
+  would end at column 61 is dropped whole, not split.
+- **Format characters** (UTF-8 locales only): U+202E in a head name
+  shows as `<U+202E>` in the label and on the offending line, 80 U+200B
+  show as seven whole `<U+200B>` in both (the offending line is pinned
+  exactly, 61 characters with its marker), and neither reaches a code
+  hint. The
+  exact route from `eml_eval` and `compile_eml` falls back to its
+  generic wording for a U+202E name, which the parser rejects, and for a
+  U+200B name, which parses back, so only the format-character check
+  withholds it. The `tree_minus()` fix is withheld for the U+200B name
+  too.
+- **Invalid encoding** (UTF-8 locales only): a symbol with the byte
+  `0xe9` keeps the shared message, and the offending line shows the
+  node with that byte as `<e9>`, whether the symbol is the operand of
+  `-`, the call head, a leaf two levels down, or an argument tag
+  (`` eml(`caf<e9>` = 1, 2) ``). At depth 6000 the
+  re-encoding overflows and the line falls back to the
+  `<cannot be deparsed ...>` placeholder (skipped on CRAN).
+- **Deep operand:** for `eml(-T, 1)` with a valid `T` of depth 6000,
+  `eml_K` and `eml_eval` raise the shared message and withhold the
+  `tree_minus()` fix, instead of the walker's raw "node stack overflow"
+  (skipped on CRAN).
+
+---
+
 ## How to run
 
 ```r

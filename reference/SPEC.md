@@ -55,7 +55,16 @@ as_eml_expr(x)       # accepts numeric -> stays; character -> as.name;
 ### Predicates
 
 ```r
-is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...)
+is_eml_expr(x)       # TRUE for numeric/complex/name/call("eml",...),
+                     # and for unary +/- on a literal (the parse of
+                     # `-1` is call("-", 1)). Unary +/- on a name or
+                     # call (`-x`) is base-R negation, so FALSE.
+                     # An eml() node needs exactly two positional,
+                     # non-missing arguments: eml(x, ) and
+                     # eml(y = 2, x = 0) are FALSE: eval would
+                     # match names against eml(x, y), the bytecode
+                     # would ignore them, so a named node could
+                     # evaluate differently in the two, or not at all.
 is_eml_call(x)       # TRUE only for call("eml", l, r)
 is_eml_const(x)      # TRUE for numeric/complex literal
 is_eml_var(x)        # TRUE for name
@@ -82,9 +91,90 @@ that `|Im(z)| < tol`; warns otherwise.
 eml_eval(expr, vars = list(), real = FALSE, tol = 1e-8)
 ```
 
-Internally this builds an environment `env <- list2env(c(list(eml = eml),
-vars))` and calls `eval(expr, env)`. Returns complex unless `real = TRUE`
-in which case it returns `Re(eval(expr, env))` after the imag-residue check.
+`expr` must first pass `is_eml_expr()`; anything else is an error and is
+never evaluated. Internally this then builds an environment and
+evaluates `expr` in it:
+
+```r
+env <- list2env(c(list(eml = eml, `-` = `-`, `+` = `+`), vars),
+                parent = emptyenv())
+eval(expr, env)
+```
+
+The empty parent keeps base R (`system`, `source`, ...) out of reach.
+Parentheses are not part of the grammar: `is_eml_expr()` rejects every
+`(` call, even around a literal (`-(1)`), so the environment binds no
+`(`.
+Returns complex unless
+`real = TRUE`, in which case it returns `Re(eval(expr, env))` after the
+imag-residue check.
+
+**Grammar errors.** `eml_eval()`, `compile_eml()`, `eml_K()`,
+`eml_depth()`, `eml_rpn()` and `eml_leafcount()` all reject a non-EML
+input the same way. The error names the caller, the first offending
+subexpression (pre-order, left to right), and a targeted reason with a
+fix where one exists. For example:
+
+- Unary minus on a non-literal, from `eml_eval()` or `compile_eml()`,
+  first gives the exact route: bind the negation as a new variable
+  through `vars`, with the user's own operand (`eml(1, -y)` gives
+  `vars = list(neg_y = -y)`). It then offers
+  `tree_minus(quote(<operand>))` for a tree that must stay pure EML, and
+  says that `tree_minus()` equals `-x` only where `log(exp(x)) = x`. The
+  four inspectors never evaluate the tree, so they offer only
+  `tree_minus()` and the caveat, and only where `tree_minus()` accepts
+  the operand; otherwise they give the operand's own reason. The
+  variable name and the
+  `tree_minus()` fix look through parentheses around the operand, while
+  the exact route quotes the negation as written, so the code it says
+  to replace is the code on the offending line (`-(x)` gets
+  `vars = list(neg_x = -(x))` and `tree_minus(quote(x))`). The two
+  fixes are offered separately. The exact route needs a value R's unary
+  minus takes: a name, a call, or a plain numeric, complex or logical
+  vector, so `-"a"` gets none. `tree_minus()` is offered only where
+  `as_eml_expr()` accepts the operand: a name, a call, a single number
+  or a single non-empty string, so `-TRUE` gets only the exact route.
+  With neither (`NULL`, a list, a function, `""`), the message gives the
+  operand's own reason instead. Code is
+  spliced into a message only when its deparse fits on one line, holds
+  no Unicode format character, and parses. The exact route's code must
+  also parse back to the same negation, up to the parentheses, negative
+  numbers and complex constants that `deparse()` rewrites: built with
+  the number -1, `-((-1)^2)` deparses as `-(-1^2)`, which is 1, and gets
+  no code. Zeros are told apart by sign, including either part of a
+  complex number, since `deparse()` writes -0 as 0 and the sign can
+  change a value or a branch. Its operand need not be EML (`-(x + 1)` gives
+  `vars = list(neg_value = -(x + 1))`). `tree_minus(quote(<operand>))`
+  also needs a valid EML operand that parses back to a valid tree.
+- A unary sign with no operand, as built by `call("-", quote(expr = ))`,
+  alone or reached through parentheses and further signs, reports
+  "Unary `-` is missing its operand.", naming the sign nearest the
+  empty symbol, and offers no fix.
+- A sign on a literal reached through any mix of parentheses and
+  further signs (`-(1)`, `-(-1)`, `--1`, `---1`, `-(-(1))`) asks for one
+  signed literal instead.
+- A malformed `eml()` call reports its argument count, its missing
+  argument, or its named arguments. Names are rejected because
+  `eml_eval()` would match them against `eml(x, y)` while
+  `compile_eml()` would ignore them.
+- A base-R arithmetic or elementary head (`+`, `log`, `sin`, ...) names
+  its `tree_*` constructor, matched on head and argument count. Other
+  heads point to `eml_catalog()`.
+- A string is pointed to `str2lang()` or `eml_var()`, and a length-1
+  expression vector to its element.
+
+One internal walker, `.eml_grammar_violation()`, defines `is_eml_expr()`,
+and the error path reuses it to find the offending node. The inspectors
+and the compiler's walk have their own recursion. They share the
+walker's node predicate (`.is_eml_node()`: an `eml()` call with two
+positional, non-missing arguments) and the signed-literal fold, and they
+hand any node they cannot classify to the same error path. The reason
+text is built only after a rejection. The error path never evaluates
+the node. It deparses it, and parses text with `str2lang()`, which only
+parses: a string node's own text, the exact route's code, which is then
+compared with the node (folding `+`/`-` of plain literal numbers, never
+of a name, a call or a classed number), and the `tree_minus()` fix,
+which is then checked with `is_eml_expr()`.
 
 Vectorised input values are supported: if `vars$x` is a numeric vector,
 the result is a complex vector of the same length, by virtue of `exp` and

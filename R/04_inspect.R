@@ -32,13 +32,10 @@ eml_K <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(1L + eml_K(expr[[2L]]) + eml_K(expr[[3L]]))
   }
-  stop(
-    "eml_K: not an EML expression (",
-    paste(class(expr), collapse = "/"), ")."
-  )
+  .stop_not_eml("eml_K", expr)
 }
 
 #' Leaf count of an EML expression (v1 semantics)
@@ -59,13 +56,10 @@ eml_leafcount <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(eml_leafcount(expr[[2L]]) + eml_leafcount(expr[[3L]]))
   }
-  stop(
-    "eml_leafcount: not an EML expression (",
-    paste(class(expr), collapse = "/"), ")."
-  )
+  .stop_not_eml("eml_leafcount", expr)
 }
 
 #' Depth of an EML expression
@@ -85,13 +79,10 @@ eml_depth <- function(expr) {
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(0L)
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(1L + max(eml_depth(expr[[2L]]), eml_depth(expr[[3L]])))
   }
-  stop(
-    "eml_depth: not an EML expression (",
-    paste(class(expr), collapse = "/"), ")."
-  )
+  .stop_not_eml("eml_depth", expr)
 }
 
 #' Reverse Polish Notation (RPN) serialisation
@@ -116,11 +107,8 @@ eml_rpn <- function(expr) {
   if (is_eml_var(expr)) {
     return(as.character(expr))
   }
-  if (is_eml_call(expr)) {
+  if (.is_eml_node(expr)) {
     return(paste(eml_rpn(expr[[2L]]), eml_rpn(expr[[3L]]), "E"))
   }
-  stop(
-    "eml_rpn: not an EML expression (",
-    paste(class(expr), collapse = "/"), ")."
-  )
+  .stop_not_eml("eml_rpn", expr)
 }

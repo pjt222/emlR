@@ -42,10 +42,7 @@
 #   input:"ast.internal", output:"bytecode.internal"
 compile_eml <- function(expr) {
   if (!is_eml_expr(expr)) {
-    stop(
-      "compile_eml: not an EML expression (",
-      paste(class(expr), collapse = "/"), ")."
-    )
+    .stop_not_eml("compile_eml", expr)
   }
 
   # Pre-size the buffers using the K (total node count); each node emits
@@ -98,12 +95,14 @@ compile_eml <- function(expr) {
       emit(.OP_LIT, add_const(e))
     } else if (is_eml_var(e)) {
       emit(.OP_VAR, add_var(as.character(e)))
-    } else if (is_eml_call(e)) {
+    } else if (.is_eml_node(e)) {
       walk(e[[2L]])
       walk(e[[3L]])
       emit(.OP_EML, 0L)
     } else {
-      stop("compile_eml: encountered non-EML subexpression: ", deparse(e))
+      # Unreachable behind the is_eml_expr() gate above; routed to the
+      # shared error so every entry point reports violations one way.
+      .stop_not_eml("compile_eml", e)
     }
   }
 

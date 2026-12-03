@@ -15,6 +15,23 @@
 #' EML). Set `real = TRUE` to return `Re(z)`, warning if the imaginary
 #' residue exceeds `tol` (the real part is still returned).
 #'
+#' `expr` must pass [is_eml_expr()]: it may contain only `eml(l, r)`
+#' calls, variable names, and single numeric/complex literals. A unary
+#' minus is accepted only on a literal (`-1`). `eml(-x, 1)` is an error,
+#' because `-x` is base-R negation, not an EML node. For an exact value,
+#' bind the negated value as a new variable:
+#' `eml_eval(quote(eml(neg_x, 1)), list(neg_x = -x))`. To keep the tree
+#' pure EML in `x`, write the negation with [tree_minus()] instead:
+#' `eml_node(tree_minus("x"), 1)`. [tree_minus()] is the catalog
+#' construction `0 - log(exp(x))`, which equals `-x` only where
+#' `log(exp(x)) = x`. A rejected `expr` raises an error that names the
+#' first offending subexpression and, where one exists, a fix.
+#' [compile_eml()], [eml_K()], [eml_depth()], [eml_rpn()] and
+#' [eml_leafcount()] report violations in the same format. The four
+#' inspectors never evaluate the tree, so for a unary minus they offer
+#' only [tree_minus()], and only where it accepts the operand; otherwise
+#' they name the operand's own problem.
+#'
 #' @param expr an EML expression.
 #' @param vars named list of variable bindings, e.g. `list(x = 2)`.
 #' @param real logical; if `TRUE`, return the real part with an
@@ -39,10 +56,7 @@
 #   input:"ast.internal"
 eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
   if (!is_eml_expr(expr)) {
-    stop(
-      "eml_eval: `expr` must be an EML expression. ",
-      "Use `eval(expr, ...)` directly to evaluate other R calls."
-    )
+    .stop_not_eml("eml_eval", expr, eval_hint = TRUE)
   }
   if (!is.list(vars)) {
     stop("eml_eval: `vars` must be a (possibly empty) named list.")
@@ -56,15 +70,14 @@ eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
   # base-R function (system, source, file, ...) that an adversarial
   # call head could otherwise reach.
   #
-  # Unary +/- and parens are injected explicitly because R parses
-  # source-level negative literals (`-1`) as `call("-", 1)`, and
-  # parenthesised expressions as calls to `(`. The is_eml_expr guard
-  # already constrains call heads to the safe set; these injections
-  # let the legitimate ones evaluate.
+  # Unary +/- are injected because R parses source-level negative
+  # literals (`-1`) as `call("-", 1)`, which the guard accepts as a
+  # signed literal. `(` is not injected: parentheses are not part of the
+  # grammar, so the guard rejects every `(` call, `-(1)` included.
   env <- list2env(c(
     list(
       eml = eml,
-      `-` = `-`, `+` = `+`, `(` = `(`
+      `-` = `-`, `+` = `+`
     ),
     vars
   ), parent = emptyenv())

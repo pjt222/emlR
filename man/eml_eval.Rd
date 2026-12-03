@@ -29,6 +29,23 @@ result is length N.
 By default the result is complex (the principal-branch domain of
 EML). Set \code{real = TRUE} to return \code{Re(z)}, warning if the imaginary
 residue exceeds \code{tol} (the real part is still returned).
+
+\code{expr} must pass \code{\link[=is_eml_expr]{is_eml_expr()}}: it may contain only \code{eml(l, r)}
+calls, variable names, and single numeric/complex literals. A unary
+minus is accepted only on a literal (\code{-1}). \code{eml(-x, 1)} is an error,
+because \code{-x} is base-R negation, not an EML node. For an exact value,
+bind the negated value as a new variable:
+\code{eml_eval(quote(eml(neg_x, 1)), list(neg_x = -x))}. To keep the tree
+pure EML in \code{x}, write the negation with \code{\link[=tree_minus]{tree_minus()}} instead:
+\code{eml_node(tree_minus("x"), 1)}. \code{\link[=tree_minus]{tree_minus()}} is the catalog
+construction \code{0 - log(exp(x))}, which equals \code{-x} only where
+\code{log(exp(x)) = x}. A rejected \code{expr} raises an error that names the
+first offending subexpression and, where one exists, a fix.
+\code{\link[=compile_eml]{compile_eml()}}, \code{\link[=eml_K]{eml_K()}}, \code{\link[=eml_depth]{eml_depth()}}, \code{\link[=eml_rpn]{eml_rpn()}} and
+\code{\link[=eml_leafcount]{eml_leafcount()}} report violations in the same format. The four
+inspectors never evaluate the tree, so for a unary minus they offer
+only \code{\link[=tree_minus]{tree_minus()}}, and only where it accepts the operand; otherwise
+they name the operand's own problem.
 }
 \examples{
 # exp(2)

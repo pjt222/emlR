@@ -17,10 +17,25 @@ TRUE for length-1 numeric/complex, names, and \code{eml} calls (including
 nested ones). Returns FALSE for arbitrary calls — \code{quote(x + y)} is
 not an EML expression.
 }
+\details{
+A unary \code{-} or \code{+} is accepted only on a numeric/complex literal,
+because R parses the source literal \code{-1} as \code{call("-", 1)}. On a name
+or a call (\code{-x}, \code{-eml(1, x)}) it is base-R negation, not an EML node,
+so the result is FALSE. An \code{eml()} node needs exactly two positional
+arguments: \code{eml(x, )} and named forms such as \code{eml(y = 2, x = 0)} are
+FALSE. Were they accepted, \code{\link[=eml_eval]{eml_eval()}} would match the names against
+\code{eml(x, y)} while \code{\link[=compile_eml]{compile_eml()}} would ignore them, so a named node
+could evaluate differently in the two, or not at all. Functions that
+require an EML expression (\code{\link[=eml_eval]{eml_eval()}}, \code{\link[=compile_eml]{compile_eml()}}, \code{\link[=eml_K]{eml_K()}}
+and the other inspectors)
+report a rejected input by naming its first offending subexpression.
+}
 \examples{
 is_eml_expr(1)
 is_eml_expr(quote(x))
 is_eml_expr(quote(eml(1, x)))
+is_eml_expr(quote(eml(-1, x))) # TRUE: signed literal
+is_eml_expr(quote(eml(-x, 1))) # FALSE: base-R negation
 is_eml_expr(quote(x + y)) # FALSE
 }
 \seealso{

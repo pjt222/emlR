@@ -460,13 +460,13 @@ test_that("a negated operand gets only the fixes that accept it", {
       operand = c("a", "b"),
       reason = "An object of class `character` cannot appear"
     ),
-    # A classed vector: its own Ops method decides, and as.roman's fails.
+    # A classed vector: its own Ops method would decide the negation's
+    # value, so the exact route is withheld whatever that method does.
     list(
       operand = as.roman(c(1, 2)),
       reason = "A literal must be a single number; this one has length 2."
     )
   )
-  expect_error(eval(call("-", as.roman(c(1, 2)))))
   for (case in neither_cases) {
     for (negation in list(
       call("-", case$operand), call("-", call("(", case$operand))

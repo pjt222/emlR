@@ -73,7 +73,16 @@ the diagram on every push to `main`.
 
 <!-- PUTIOR-WORKFLOW-START -->
 ```mermaid
+---
+config:
+  layout: "dagre"
+  look: "classic"
+  flowchart:
+    wrappingWidth: 200
+    minNodeWidth: 0
+---
 flowchart LR
+    accDescr: Workflow with 12 steps.
     con_build(["Construct EML AST"])
     ins_metrics[["Inspect: K, depth, RPN"]]
     ev_eval[["eml_eval (one-off)"]]

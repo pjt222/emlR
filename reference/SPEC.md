@@ -161,7 +161,8 @@ hand any node they cannot classify to the same error path. The reason
 text is built only after a rejection. The error path never evaluates
 the node. It deparses it, parses the code a fix offers back with
 `str2lang()` (which only parses), and compares that code with the node,
-folding `+`/`-` of literal numbers but never of a name or a call.
+folding `+`/`-` of plain literal numbers but never of a name, a call or
+a classed number.
 
 Vectorised input values are supported: if `vars$x` is a numeric vector,
 the result is a complex vector of the same length, by virtue of `exp` and

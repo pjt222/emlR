@@ -380,6 +380,44 @@ test_that("the exact route offers only code that gives the negation's value", {
   }
 })
 
+test_that("the exact-route comparison folds only plain literals, silently", {
+  # A classed number would dispatch its Ops method, and as.roman's
+  # raised its own error instead of the shared message. Integer overflow
+  # would warn beside the error.
+  roman_negation <- call("-", call("*", quote(x), call("-", as.roman(5))))
+  overflow_negation <- call(
+    "-", call("*", quote(x), call("+", 2147483647L, 1L))
+  )
+  for (negation in list(roman_negation, overflow_negation)) {
+    for (evaluator in list(eml_eval, compile_eml)) {
+      n_warnings <- 0L
+      message_text <- withCallingHandlers(
+        grammar_error_message(evaluator(call("eml", negation, 1))),
+        warning = function(w) {
+          n_warnings <<- n_warnings + 1L
+          invokeRestart("muffleWarning")
+        }
+      )
+      expect_match(message_text, "`expr` is not an EML expression.",
+        fixed = TRUE
+      )
+      expect_identical(n_warnings, 0L)
+    }
+  }
+  # The Ops method itself never runs, whatever it does. The class is
+  # unique to this test, so the registration touches nothing else.
+  ops_calls <- 0L
+  registerS3method("Ops", "emlr_ops_probe", function(e1, e2) {
+    ops_calls <<- ops_calls + 1L
+    unclass(e1)
+  })
+  probe_value <- structure(1, class = "emlr_ops_probe")
+  grammar_error_message(eml_eval(call(
+    "eml", call("-", call("*", quote(x), call("-", probe_value))), 1
+  )))
+  expect_identical(ops_calls, 0L)
+})
+
 test_that("a negated string gets no exact route", {
   # Binding -"a" would fail in R itself; tree_minus("a") still works.
   string_message <- grammar_error_message(

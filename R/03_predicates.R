@@ -64,7 +64,8 @@ is_eml_expr <- function(x) {
 #  the offending node (it may be adversarial, see the eml_eval() security
 #  note). It is deparsed; the code a fix offers is parsed back with
 #  str2lang(), which only parses, and compared with the node; and the
-#  comparison folds +/- of literal numbers, never of a name or a call.
+#  comparison folds +/- of plain literal numbers, never of a name, a call
+#  or a classed number.
 # -----------------------------------------------------------------------------
 
 # First node, pre-order and left to right, that breaks the EML grammar:
@@ -471,9 +472,9 @@ is_eml_expr <- function(x) {
 # These undo the rewrites that keep the value: deparse() adds
 # parentheses, writes a negative number as -n, and writes a complex
 # number as re+imi. Any other difference counts as another meaning, and
-# the code is withheld. Only literals are folded; no name or call is
-# ever evaluated. Called only on code whose deparse fits on one short
-# line, so the recursion is shallow.
+# the code is withheld. Only plain literals are folded; no name, call or
+# classed object is ever evaluated. Called only on code whose deparse
+# fits on one short line, so the recursion is shallow.
 .without_grouping <- function(x) {
   if (!is.call(x)) {
     return(x)
@@ -496,18 +497,28 @@ is_eml_expr <- function(x) {
     !n_operands %in% 1:2) {
     return(x)
   }
+  # Plain literals only: a classed number (as.roman(5)) would dispatch its
+  # Ops method from the error path.
   for (i in seq_len(n_operands) + 1L) {
-    if (!(is.numeric(x[[i]]) || is.complex(x[[i]])) || length(x[[i]]) != 1L) {
+    if (!(is.numeric(x[[i]]) || is.complex(x[[i]])) ||
+      length(x[[i]]) != 1L || is.object(x[[i]])) {
       return(x)
     }
   }
-  if (n_operands == 1L) {
-    if (is_minus) -x[[2L]] else x[[2L]]
-  } else if (is_minus) {
-    x[[2L]] - x[[3L]]
-  } else {
-    x[[2L]] + x[[3L]]
-  }
+  # Integer overflow (2147483647L + 1L) warns. A fold that warns or fails
+  # is left undone; both sides are left alike, so the comparison still
+  # decides, and no warning reaches the user beside the error.
+  tryCatch(
+    if (n_operands == 1L) {
+      if (is_minus) -x[[2L]] else x[[2L]]
+    } else if (is_minus) {
+      x[[2L]] - x[[3L]]
+    } else {
+      x[[2L]] + x[[3L]]
+    },
+    warning = function(w) x,
+    error = function(e) x
+  )
 }
 
 # A copy-pasteable `tree_minus(quote(<operand>))`, or NULL when none can

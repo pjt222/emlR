@@ -468,10 +468,11 @@ is_eml_expr <- function(x) {
 
 # `x` with each `(` node replaced by its content and each unary or binary
 # +/- whose operands are all numeric/complex literals folded to its value.
-# A faithful deparse and parse differs from the original only in these:
-# deparse() adds parentheses, writes a negative number as -n, and writes
-# a complex number as re+imi. Only literals are folded; no name or call
-# is ever evaluated. Called only on code whose deparse fits on one short
+# These undo the rewrites that keep the value: deparse() adds
+# parentheses, writes a negative number as -n, and writes a complex
+# number as re+imi. Any other difference counts as another meaning, and
+# the code is withheld. Only literals are folded; no name or call is
+# ever evaluated. Called only on code whose deparse fits on one short
 # line, so the recursion is shallow.
 .without_grouping <- function(x) {
   if (!is.call(x)) {

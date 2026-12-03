@@ -314,6 +314,7 @@ Offending subexpression: <first violation, pre-order left to right>
 | `eml(1i, x)` as operand        | no spliced fix (deparses to binary `0+1i`)            |
 | `eml(+x, 1)`                   | ``drop the `+` ``                                     |
 | `call("-", quote(expr = ))`, `eml(+<missing>, 1)`, `-(<missing>)`, `-(-<missing>)`, `-(+<missing>)`, `-+(<missing>)` via `eml_eval`, `compile_eml`, `eml_K` | the shared message, no raw error; ``Unary `-` is missing its operand.``, or `` `+` `` where the sign nearest the empty symbol is `+`; no `vars`, no `tree_minus` |
+| `eml(-f(a = ), 1)`, `eml(-(f(a = )), 1)`, `eml(-x$f(a = ), 1)` typed as source, and a function object as head built with `as.call()`, via `eml_eval`, `compile_eml`, `eml_K` | the negation advice in one reason line, not "missing its operand"; `eml(+f(a = ), 1)` is told to drop the `+` |
 | `eml(-(1), 1)`, `eml(-(-1), 1)`, `eml(+(1), 1)`, `eml(-((1)), 1)`, `eml(-(-(1)), 1)`, `eml(-(+(1)), 1)` | `Parentheses ... even around a literal`, no `tree_minus` |
 | `eml(--1, 1)`, `eml(---1, 1)`  | `A literal takes one sign at most`, no `tree_minus`   |
 | `eml(-(x), 1)`                 | `neg_x = -(x)` (quoted as written), `tree_minus(quote(x))` |

@@ -551,6 +551,45 @@ test_that("a unary sign with a missing operand keeps the shared message", {
   }
 })
 
+test_that("a negated call whose only argument is empty is still a negation", {
+  # The missing-operand reason belongs to `(`, `-` and `+` only. A call
+  # with one named empty argument, f(a = ), can be typed as source.
+  typed_inputs <- list(
+    quote(eml(-f(a = ), 1)),
+    quote(eml(-(f(a = )), 1)),
+    quote(eml(-x$f(a = ), 1))
+  )
+  for (input in typed_inputs) {
+    for (entry_point in list(eml_eval, compile_eml, eml_K)) {
+      message_text <- grammar_error_message(entry_point(input))
+      expect_match(message_text, "`expr` is not an EML expression.",
+        fixed = TRUE
+      )
+      expect_false(grepl("missing its operand", message_text, fixed = TRUE))
+      expect_match(message_text, "Unary `-` is accepted only",
+        fixed = TRUE
+      )
+      # One reason line: header, offending line, reason.
+      expect_length(strsplit(message_text, "\n", fixed = TRUE)[[1L]], 3L)
+    }
+  }
+  expect_match(
+    grammar_error_message(eml_K(quote(eml(+f(a = ), 1)))),
+    "drop the `+`", fixed = TRUE
+  )
+  # A head that is a function object, built with as.call(), must not be
+  # coerced to text.
+  closure_input <- call("eml", call("-", as.call(list(
+    function(a) a, a = quote(expr = )
+  ))), 1)
+  for (entry_point in list(eml_eval, compile_eml, eml_K)) {
+    expect_match(grammar_error_message(entry_point(closure_input)),
+      "`expr` is not an EML expression.",
+      fixed = TRUE
+    )
+  }
+})
+
 test_that("unary minus on an invalid operand gives no spliced fix", {
   # tree_minus(quote(x + 1)) would be rejected too, so the message points
   # at tree_minus() without pasting the broken operand into it.

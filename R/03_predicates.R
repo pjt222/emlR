@@ -354,8 +354,12 @@ is_eml_expr <- function(x) {
   }
   # Stopped there: the sign nearest the empty symbol has no operand, so
   # neither fix below has anything to bind or wrap. In -(-<missing>) that
-  # is the inner sign, in -(+(<missing>)) the `+`.
+  # is the inner sign, in -(+(<missing>)) the `+`. Only these three heads
+  # count: -f(a = ), typed as source, is a negation like any other.
   if (is.call(literal_operand) && length(literal_operand) == 2L &&
+    (identical(literal_operand[[1L]], as.name("(")) ||
+      identical(literal_operand[[1L]], as.name("-")) ||
+      identical(literal_operand[[1L]], as.name("+"))) &&
     identical(literal_operand[[2L]], quote(expr = ))) {
     if (!identical(literal_operand[[1L]], as.name("("))) {
       nearest_sign <- as.character(literal_operand[[1L]])

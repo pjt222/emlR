@@ -372,7 +372,7 @@ test_that("simplify_eml folds powers on the principal branch", {
     simplify_eml(quote(eml((-8)^(1 / 3), 1))), exp(as.complex(-8)^(1 / 3))
   )
   expect_equal(simplify_eml(quote(eml((-8)^0.5, 1))), exp(sqrt(-8 + 0i)))
-  # Integer powers and infinite bases stay real.
+  # Integer powers and Inf^2 stay real.
   expect_equal(simplify_eml(quote(eml((-2)^2, 1))), exp(4) + 0i)
   expect_identical(simplify_eml(quote(eml(1, Inf^2))), complex(
     real = -Inf, imaginary = 0

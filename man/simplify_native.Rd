@@ -7,7 +7,9 @@
 simplify_native(expr, include_euler = TRUE, trace = FALSE)
 }
 \arguments{
-\item{expr}{an EML expression (or any R \code{call} for re-application).}
+\item{expr}{an EML expression (or any R \code{call} for re-application).
+Every \code{eml()} call in it must have exactly two positional
+arguments; a missing, surplus or named argument is an error.}
 
 \item{include_euler}{include the Euler rules E1 (\code{sin}) and E2
 (\code{cos}). Default \code{TRUE}.}

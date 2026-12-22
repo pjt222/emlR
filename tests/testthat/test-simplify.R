@@ -258,3 +258,64 @@ test_that("matcher tolerance is opt-in: 1e-13 does not match literal 0", {
     quote(eml(x, 1.0000000000005))
   )
 })
+
+# --- malformed eml() nodes ---------------------------------------------------
+
+test_that("both simplifiers reject malformed eml() nodes", {
+  # input, the node the error must name, the reason it must give
+  malformed_cases <- list(
+    list(quote(eml(y = x, x = 1)), "eml(y = x, x = 1)", "positional"),
+    list(quote(eml(y = 2, x = 0)), "eml(y = 2, x = 0)", "positional"),
+    list(quote(eml(x, y = 1)), "eml(x, y = 1)", "positional"),
+    list(quote(eml(x, )), "eml(x, )", "missing an argument"),
+    list(quote(eml(, 1)), "eml(, 1)", "missing an argument"),
+    list(quote(eml(x)), "eml(x)", "this call has 1"),
+    list(quote(eml(x, 1, 2)), "eml(x, 1, 2)", "this call has 3"),
+    list(quote(eml(1, eml(y = 2, x = z))), "eml(y = 2, x = z)", "positional"),
+    # Behind base-R heads, which are fine here and must not be blamed.
+    list(quote(exp(eml(y = x, x = 1))), "eml(y = x, x = 1)", "positional"),
+    list(
+      quote(eml(log(x), eml(y = 1, x = 2))), "eml(y = 1, x = 2)", "positional"
+    ),
+    # The first of two, left to right.
+    list(quote(eml(eml(x), eml(1, 2, 3))), "eml(x)", "this call has 1")
+  )
+  simplifiers <- list(
+    simplify_eml = simplify_eml, simplify_native = simplify_native
+  )
+  for (case in malformed_cases) {
+    for (caller in names(simplifiers)) {
+      message_lines <- strsplit(
+        tryCatch(
+          {
+            simplifiers[[caller]](case[[1L]])
+            "no error"
+          },
+          error = conditionMessage
+        ),
+        "\n",
+        fixed = TRUE
+      )[[1L]]
+      expect_identical(message_lines[1:2], c(
+        paste0(caller, ": `expr` is not an EML expression."),
+        paste("Offending subexpression:", case[[2L]])
+      ))
+      expect_match(message_lines[3L], case[[3L]], fixed = TRUE)
+    }
+  }
+})
+
+test_that("the malformed-node guard leaves other accepted input alone", {
+  # A named argument of another function, and a tag on the head slot,
+  # are not named eml() arguments.
+  expect_identical(
+    simplify_native(quote(log(eml(x, 1), base = 2))),
+    quote(log(exp(x), base = 2))
+  )
+  head_tagged <- stats::setNames(quote(eml(x, 1)), c("h", "", ""))
+  expect_identical(simplify_native(head_tagged), quote(exp(x)))
+  # The security guard still comes first.
+  bad <- quote(eml(y = system("true"), x = 1))
+  expect_error(simplify_eml(bad), "vocabulary")
+  expect_error(simplify_native(bad), "vocabulary")
+})

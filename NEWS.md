@@ -56,10 +56,10 @@ generates all elementary functions on the principal branch.
   tree, and only where it accepts the operand.
 * An `eml()` node needs exactly two positional arguments. `eml(x, )`
   and named forms such as `eml(y = 2, x = 0)` are rejected by
-  `is_eml_expr()` and the six entry points above. Argument names are
-  not part of the grammar: `eml_eval()` would match them against
-  `eml(x, y)` while `compile_eml()` would ignore them, so a named node
-  could evaluate differently in the two, or not at all.
+  `is_eml_expr()`, the six entry points above and both simplifiers.
+  Argument names are not part of the grammar: `eml_eval()` would match
+  them against `eml(x, y)` while `compile_eml()` would ignore them, so
+  a named node could evaluate differently in the two, or not at all.
 * `eml_K(expr)` is the **total node count** (leaves + interior EML
   nodes), matching the paper's K (Table 4, RPN length). For
   `log(x) = eml(1, eml(eml(1, x), 1))`, `eml_K` returns 7.

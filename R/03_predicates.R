@@ -866,3 +866,37 @@ is_eml_var <- function(x) {
   }
   FALSE
 }
+
+# First malformed eml() node in a tree the simplifiers accept, or NULL.
+# .eml_grammar_violation() cannot serve here: simplifier input may hold
+# exp(), log() and arithmetic, and the walker would report those instead
+# of the malformed node behind them. Run it after
+# .tree_uses_only_safe_heads(). Outermost node first, then left to right,
+# as in the walker.
+.first_malformed_eml_node <- function(x) {
+  if (!is.call(x)) {
+    return(NULL)
+  }
+  if (identical(x[[1L]], as.name("eml")) && !.is_eml_node(x)) {
+    return(x)
+  }
+  for (i in seq_len(length(x) - 1L) + 1L) {
+    malformed_node <- .first_malformed_eml_node(x[[i]])
+    if (!is.null(malformed_node)) {
+      return(malformed_node)
+    }
+  }
+  NULL
+}
+
+# Entry guard shared by simplify_eml() and simplify_native(). Without it
+# the rewrite rules, which match by position, would drop argument names
+# and surplus arguments: eml(y = x, x = 1) became exp(x), although R
+# evaluates it as exp(1) - log(x).
+.check_eml_nodes <- function(caller, expr) {
+  malformed_node <- .first_malformed_eml_node(expr)
+  if (!is.null(malformed_node)) {
+    .stop_not_eml(caller, malformed_node)
+  }
+  invisible(NULL)
+}

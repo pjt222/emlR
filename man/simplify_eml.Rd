@@ -7,7 +7,9 @@
 simplify_eml(expr)
 }
 \arguments{
-\item{expr}{an EML expression.}
+\item{expr}{an EML expression. Every \code{eml()} call in it must have
+exactly two positional arguments; a missing, surplus or named
+argument is an error.}
 }
 \value{
 An EML expression (literal or call).

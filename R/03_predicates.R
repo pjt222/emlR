@@ -866,7 +866,8 @@ is_eml_var <- function(x) {
     if (!is.name(call_head) && !is.character(call_head)) {
       return(FALSE)
     }
-    head_name <- as.character(call_head)
+    # A string head with a deep attribute overflows even here.
+    head_name <- tryCatch(as.character(call_head), error = function(e) "")
     if (length(head_name) != 1L ||
       !head_name %in% .SAFE_SIMPLIFIER_HEADS) {
       return(FALSE)
@@ -964,8 +965,9 @@ is_eml_var <- function(x) {
 # descend into: the elements of calls, lists and expression vectors, the
 # formals and body of functions, and the attributes of any object (S4
 # slots are attributes). deparse() does not enter environments, so neither
-# does this. No method may run on the input: is.recursive(), is.object() and attributes() do not dispatch, and
-# classed nodes are unclassed before anything that would.
+# does this. No method may run on the input: is.recursive(), is.object()
+# and attributes() do not dispatch, and classed nodes are unclassed before
+# anything that would.
 .nested_parts <- function(nodes) {
   attribute_parts <- unlist(
     lapply(nodes, attributes),

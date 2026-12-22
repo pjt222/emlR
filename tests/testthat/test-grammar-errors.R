@@ -1095,6 +1095,8 @@ test_that("every entry point accepts depth 1000 and rejects 1001", {
   # A signed literal is a call but a leaf, as in eml_depth().
   signed_leaf <- chain_of_depth(1000L, left_level, leaf = quote(-1))
   expect_identical(eml_depth(signed_leaf), 1000L)
+  signed_leaf <- chain_of_depth(999L, left_level, leaf = quote(eml(-1, x)))
+  expect_identical(simplify_eml(signed_leaf), signed_leaf)
 })
 
 test_that("the depth limit also covers trees the grammar walker stops at", {
@@ -1136,6 +1138,15 @@ test_that("the depth limit also covers trees the grammar walker stops at", {
   for (caller in names(depth_limited)) {
     expect_too_deep(caller, hidden_in_attribute)
   }
+})
+
+test_that("a string head with a deep attribute gets the vocabulary error", {
+  # as.character() on such a string overflows at this depth.
+  skip_on_cran()
+  deep_tree <- chain_of_depth(60000L, left_level)
+  input <- as.call(list(structure("exp", some_attribute = deep_tree), 1))
+  expect_error(simplify_eml(input), "vocabulary")
+  expect_error(simplify_native(input), "vocabulary")
 })
 
 test_that("the depth check runs no methods of classed input", {

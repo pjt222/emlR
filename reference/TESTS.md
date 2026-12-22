@@ -342,7 +342,8 @@ Offending subexpression: <first violation, pre-order left to right>
 | `call("eml", "x", 1)`, `"x"`   | `use eml_var("x") instead`                            |
 | ``"`my var`"``                 | `use eml_var("my var") instead`                       |
 | `"eml(x, 1)"`                  | `parse it with str2lang("eml(x, 1)")`                 |
-| `""`, `NA_character_`, `"1 +"` | `use eml_var() for a variable name` (neutral)         |
+| `""`, `"1 +"`                  | `use eml_var() for a variable name` (neutral)         |
+| `NA_character_`, also as a child or under unary `-` | `NA_character_ is a missing string`; no `eml_var()` or `tree_minus()` fix |
 | `parse(text = "eml(x, 1)")`    | `pass its element instead, e.g. expr[[1]]`            |
 | `expression()`, length-2 parse | `is a container, not a call`; no `expr[[1]]`          |
 | `call("eml", c(1, 2), 1)`      | `this one has length 2`                               |

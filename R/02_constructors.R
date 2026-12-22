@@ -34,7 +34,7 @@ eml_const <- function(value = 1) {
 #'
 #' Returns an R `name` (symbol). Accepts a string or an existing name.
 #'
-#' @param name a character string or `name`.
+#' @param name a non-empty, non-`NA` character string or a `name`.
 #' @return A `name`.
 #' @examples
 #' eml_var("x")
@@ -45,10 +45,16 @@ eml_var <- function(name = "x") {
   if (is.name(name)) {
     return(name)
   }
-  if (is.character(name) && length(name) == 1L && nzchar(name)) {
+  # nzchar(NA_character_) is TRUE, so NA needs its own test: as.name()
+  # would turn it into a variable called `NA`.
+  if (is.character(name) && length(name) == 1L && !is.na(name) &&
+    nzchar(name)) {
     return(as.name(name))
   }
-  stop("eml_var: name must be a non-empty character scalar or a `name`.")
+  stop(
+    "eml_var: name must be a non-empty, non-NA character scalar ",
+    "or a `name`."
+  )
 }
 
 #' Construct an EML node
@@ -73,7 +79,7 @@ eml_node <- function(left, right) {
 #' \describe{
 #'   \item{numeric / complex (length 1)}{passed through unchanged.}
 #'   \item{character (length 1)}{interpreted as a variable name and
-#'     converted via [as.name()].}
+#'     converted via [as.name()]; `""` and `NA_character_` are errors.}
 #'   \item{`name` or `call`}{passed through unchanged.}
 #'   \item{anything else}{error.}
 #' }
@@ -99,7 +105,8 @@ as_eml_expr <- function(x) {
   if ((is.numeric(x) || is.complex(x)) && length(x) == 1L) {
     return(x)
   }
-  if (is.character(x) && length(x) == 1L && nzchar(x)) {
+  # !is.na() as in eml_var(): nzchar(NA_character_) is TRUE.
+  if (is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)) {
     return(as.name(x))
   }
   stop(

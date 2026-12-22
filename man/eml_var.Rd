@@ -7,7 +7,7 @@
 eml_var(name = "x")
 }
 \arguments{
-\item{name}{a character string or \code{name}.}
+\item{name}{a non-empty, non-\code{NA} character string or a \code{name}.}
 }
 \value{
 A \code{name}.

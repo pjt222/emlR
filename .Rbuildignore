@@ -15,6 +15,7 @@
 ^\.git$
 ^\.gitignore$
 ^cran-comments\.md$
-^CONTINUE_HERE\.md$
+^CONTINUE_HERE.*\.md$
+^Rplots\.pdf$
 ^scripts$
 ^tools$

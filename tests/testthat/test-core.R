@@ -35,6 +35,10 @@ test_that("constructors: eml_const, eml_var, eml_node, E, as_eml_expr", {
   expect_identical(eml_var(as.name("z")), as.name("z"))
   expect_error(eml_var(""))
   expect_error(eml_var(c("x", "y")))
+  # nzchar(NA_character_) is TRUE, so NA once became the variable `NA`.
+  expect_error(eml_var(NA_character_), "non-NA character scalar")
+  # The string "NA" is an ordinary, if unlucky, variable name.
+  expect_identical(eml_var("NA"), as.name("NA"))
 
   expect_identical(eml_node(1, "x"), quote(eml(1, x)))
 
@@ -50,6 +54,10 @@ test_that("constructors: eml_const, eml_var, eml_node, E, as_eml_expr", {
   expect_identical(as_eml_expr(quote(x)), quote(x))
   expect_error(as_eml_expr(c(1, 2)))
   expect_error(as_eml_expr(NULL))
+  expect_error(as_eml_expr(""), "cannot coerce")
+  expect_error(as_eml_expr(NA_character_), "cannot coerce")
+  expect_error(eml_node(NA_character_, 1), "cannot coerce")
+  expect_identical(as_eml_expr("NA"), as.name("NA"))
 })
 
 test_that("predicates classify correctly", {

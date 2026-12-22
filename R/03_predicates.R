@@ -757,7 +757,8 @@ is_eml_expr <- function(x) {
   # is_eml_expr(), or an inspector's or the compiler's fall-through on a
   # node that is not a const, var, signed literal or well-formed eml()
   # node, which includes a malformed eml() such as eml(x, ) or a named
-  # one), so `violation` is non-NULL.
+  # one), or, from the simplifiers, with a node .is_eml_node() rejected,
+  # so `violation` is non-NULL.
   violation <- .eml_grammar_violation(expr)
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),
@@ -865,4 +866,38 @@ is_eml_var <- function(x) {
     return(TRUE)
   }
   FALSE
+}
+
+# First malformed eml() node in a tree the simplifiers accept, or NULL.
+# .eml_grammar_violation() cannot serve here: simplifier input may hold
+# exp(), log() and arithmetic, and the walker would report those instead
+# of the malformed node behind them. Run it after
+# .tree_uses_only_safe_heads(). Outermost node first, then left to right,
+# as in the walker.
+.first_malformed_eml_node <- function(x) {
+  if (!is.call(x)) {
+    return(NULL)
+  }
+  if (identical(x[[1L]], as.name("eml")) && !.is_eml_node(x)) {
+    return(x)
+  }
+  for (i in seq_len(length(x) - 1L) + 1L) {
+    malformed_node <- .first_malformed_eml_node(x[[i]])
+    if (!is.null(malformed_node)) {
+      return(malformed_node)
+    }
+  }
+  NULL
+}
+
+# Entry guard shared by simplify_eml() and simplify_native(). Without it
+# both would read named arguments by position: eml(y = x, x = 1) became
+# exp(x), although R evaluates it as exp(1) - log(x). simplify_eml() would
+# also rebuild a three-argument node from its first two arguments.
+.check_eml_nodes <- function(caller, expr) {
+  malformed_node <- .first_malformed_eml_node(expr)
+  if (!is.null(malformed_node)) {
+    .stop_not_eml(caller, malformed_node)
+  }
+  invisible(NULL)
 }

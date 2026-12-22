@@ -131,7 +131,9 @@ match_eml <- function(expr, pattern, bindings = list(), tol = 0) {
 #' still drawn from the EML grammar (literals, names, and `eml` nodes
 #' only). Idempotent on every catalog entry.
 #'
-#' @param expr an EML expression.
+#' @param expr an EML expression. Every `eml()` call in it must have
+#'   exactly two positional arguments; a missing, surplus or named
+#'   argument is an error.
 #' @return An EML expression (literal or call).
 #' @examples
 #' simplify_eml(quote(eml(1, 1))) # numeric e (folded)
@@ -151,6 +153,12 @@ simplify_eml <- function(expr) {
       paste(.SAFE_SIMPLIFIER_HEADS, collapse = ", "), "."
     )
   }
+  .check_eml_nodes("simplify_eml", expr)
+  .simplify_eml_node(expr)
+}
+
+# The recursion behind simplify_eml(), on input its guards have checked.
+.simplify_eml_node <- function(expr) {
   if (!is.call(expr)) {
     return(expr)
   }
@@ -166,7 +174,7 @@ simplify_eml <- function(expr) {
   if (length(all.vars(expr)) == 0L) {
     return(eval(expr, list2env(list(eml = eml), parent = emptyenv())))
   }
-  call("eml", simplify_eml(expr[[2L]]), simplify_eml(expr[[3L]]))
+  call("eml", .simplify_eml_node(expr[[2L]]), .simplify_eml_node(expr[[3L]]))
 }
 
 # ---- Rule guards used by simplify_native rules -----------------------------
@@ -596,6 +604,8 @@ simplify_eml <- function(expr) {
 #' Constant subtrees are folded as a final step.
 #'
 #' @param expr an EML expression (or any R `call` for re-application).
+#'   Every `eml()` call in it must have exactly two positional
+#'   arguments; a missing, surplus or named argument is an error.
 #' @param include_euler include the Euler rules E1 (`sin`) and E2
 #'   (`cos`). Default `TRUE`.
 #' @param trace if `TRUE`, return a list `(result, rules, intermediates)`
@@ -621,6 +631,7 @@ simplify_native <- function(expr, include_euler = TRUE, trace = FALSE) {
       paste(.SAFE_SIMPLIFIER_HEADS, collapse = ", "), "."
     )
   }
+  .check_eml_nodes("simplify_native", expr)
   rules <- c(.native_rules(), .native_cleanup_rules())
   if (isTRUE(include_euler)) {
     rules <- c(rules, .euler_rules())

@@ -212,6 +212,12 @@ base-R counterparts. Output may contain `exp`, `log`, `+`, `-`, `*`, `/`,
 constructions are correct (the headline test: `simplify_native` of
 `tree_ln("x")` should produce `log(x)` literally).
 
+Both modes also accept base-R calls to `exp`, `log`, `sqrt`, `sin`, `cos`,
+arithmetic operators and parentheses, so that `simplify_native()` can be
+applied to its own output. Every `eml()` call must still have exactly two
+positional, non-missing arguments. Otherwise both raise the shared error
+of section 2, which names the first malformed `eml()` node.
+
 ### 3.2 Rewrite rules — `simplify_eml`
 
 As shipped, `simplify_eml` is a single recursive pass that constant-folds

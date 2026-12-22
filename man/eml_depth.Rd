@@ -13,7 +13,8 @@ eml_depth(expr)
 Integer scalar.
 }
 \description{
-Leaves have depth 0; an \code{eml} node has depth \code{1 + max(depth(left), depth(right))}.
+Leaves have depth 0; an \code{eml} node has depth \code{1 + max(depth(left), depth(right))}. Trees nested more than 1000 levels deep are an error,
+here and in the other inspectors.
 }
 \examples{
 eml_depth(quote(eml(x, 1))) # 1

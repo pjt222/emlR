@@ -911,45 +911,33 @@ test_that("a name with invalid encoding still gets the shared message", {
   }
 })
 
-test_that("a negated operand too deep for the walker keeps the shared message", {
-  # The gate rejects eml(-T, 1) at the `-` without descending into T, but
-  # the tree_minus() fix checks T with the recursive walker, which
-  # overflows at depth 6000. The fix is withheld instead.
+test_that("a negated operand too deep for the walker gets no fix", {
+  # The entry points' depth limit stops such input first; this pins the
+  # second line of defence. The tree_minus() fix checks the operand with
+  # the recursive walker, which overflows at depth 6000. The fix is
+  # withheld instead.
   skip_on_cran()
   deep_tree <- quote(x)
   for (i in seq_len(6000L)) {
     deep_tree <- call("eml", deep_tree, 1)
   }
-  deep_input <- call("eml", call("-", deep_tree), 1)
-  for (message_text in list(
-    grammar_error_message(eml_K(deep_input)),
-    grammar_error_message(eml_eval(deep_input))
-  )) {
-    expect_match(message_text, "`expr` is not an EML expression.",
-      fixed = TRUE
-    )
-    expect_match(message_text, "with tree_minus().", fixed = TRUE)
-  }
+  expect_null(.tree_minus_fix(deep_tree))
 })
 
 test_that("a node too deep to re-encode falls back to the placeholder", {
-  # Re-encoding recurses; at depth 6000 it overflows, and the error path
-  # must still raise the shared message rather than the overflow.
+  # Re-encoding recurses; at depth 6000 it overflows, and the label must
+  # still be text rather than the overflow. Second line of defence, as
+  # above: the depth limit stops such input at the entry points.
   skip_on_cran()
   skip_if_not(isTRUE(l10n_info()[["UTF-8"]]), "needs a UTF-8 locale")
   deep_tree <- as.name("caf\xe9")
   for (i in seq_len(6000L)) {
     deep_tree <- call("eml", deep_tree, 1)
   }
-  deep_message <- grammar_error_message(eml_K(call("log", deep_tree)))
-  expect_match(deep_message,
-    paste0(
-      "Offending subexpression: ",
-      "<cannot be deparsed: invalid character encoding>\n"
-    ),
-    fixed = TRUE
+  expect_identical(
+    .deparse_short(call("log", deep_tree)),
+    "<cannot be deparsed: invalid character encoding>"
   )
-  expect_match(deep_message, "Calls to `log` are not", fixed = TRUE)
 })
 
 test_that("eml_eval adds the eval() hint only for a whole non-EML call", {
@@ -1054,4 +1042,95 @@ test_that("a large stray object is deparsed to one bounded line", {
   line <- offending_line(grammar_error_message(eml_eval(big_frame)))
   expect_length(line, 1L)
   expect_lt(nchar(line), 120L)
+})
+
+# --- depth limit -------------------------------------------------------------
+
+chain_of_depth <- function(depth, add_level, leaf = quote(x)) {
+  tree <- leaf
+  for (level in seq_len(depth)) {
+    tree <- add_level(tree)
+  }
+  tree
+}
+left_level <- function(tree) call("eml", tree, 1)
+right_level <- function(tree) call("eml", 1, tree)
+
+depth_limited <- list(
+  eml_eval = function(expr) eml_eval(expr, list(x = 1)),
+  compile_eml = compile_eml, eml_K = eml_K, eml_depth = eml_depth,
+  eml_rpn = eml_rpn, eml_leafcount = eml_leafcount,
+  simplify_eml = simplify_eml, simplify_native = simplify_native
+)
+
+expect_too_deep <- function(caller, expr) {
+  expect_identical(
+    grammar_error_message(depth_limited[[caller]](expr)),
+    paste0(
+      caller, ": `expr` is nested more than 1000 levels deep, ",
+      "the most emlR accepts."
+    )
+  )
+}
+
+test_that("every entry point accepts depth 1000 and rejects 1001", {
+  # The installed package is byte-compiled and passes with the default
+  # options. Code loaded with source() or load_all() starts uncompiled and
+  # needs more nested evaluations per level than the default 5000 allow.
+  old_options <- options(expressions = 20000L)
+  on.exit(options(old_options), add = TRUE)
+  # simplify_native() accepts depth 1000 too, but takes most of a minute.
+  accepting <- setdiff(names(depth_limited), "simplify_native")
+  for (add_level in list(left_level, right_level)) {
+    at_limit <- chain_of_depth(1000L, add_level)
+    for (caller in accepting) {
+      expect_error(suppressWarnings(depth_limited[[caller]](at_limit)), NA)
+    }
+    expect_identical(eml_depth(at_limit), 1000L)
+    for (caller in names(depth_limited)) {
+      expect_too_deep(caller, add_level(at_limit))
+    }
+  }
+  # A signed literal is a call but a leaf, as in eml_depth().
+  signed_leaf <- chain_of_depth(1000L, left_level, leaf = quote(-1))
+  expect_identical(eml_depth(signed_leaf), 1000L)
+})
+
+test_that("the depth limit also covers trees the grammar walker stops at", {
+  # Depth 6000 is past every raw stack error, but short of the depth at
+  # which deparse() would abort R if the limit were missing.
+  deep_tree <- chain_of_depth(6000L, left_level)
+  deep_head <- quote(f)
+  for (level in seq_len(6000L)) {
+    deep_head <- as.call(list(deep_head))
+  }
+  expression_vector <- vector("expression", 1L)
+  expression_vector[[1L]] <- deep_tree
+  deep_inputs <- list(
+    call("log", deep_tree), call("eml", call("-", deep_tree), 1),
+    call("eml", deep_tree, quote(expr = )), deep_head,
+    expression_vector, list(deep_tree),
+    structure(call("f", deep_tree), class = "some_class")
+  )
+  for (input in deep_inputs) {
+    for (caller in names(depth_limited)) {
+      expect_too_deep(caller, input)
+    }
+  }
+})
+
+test_that("the depth check itself does not overflow on a very deep tree", {
+  # Only the check runs here, never an entry point: were the limit broken,
+  # one of those could abort R at this depth. The expression vector needs
+  # its own case, since as.vector() copies its elements recursively.
+  skip_on_cran()
+  deep_tree <- chain_of_depth(60000L, left_level)
+  expression_vector <- vector("expression", 1L)
+  expression_vector[[1L]] <- deep_tree
+  for (input in list(deep_tree, call("log", deep_tree), expression_vector)) {
+    expect_match(
+      grammar_error_message(.check_tree_depth("caller", input)),
+      "caller: `expr` is nested more than 1000 levels deep", fixed = TRUE
+    )
+  }
 })

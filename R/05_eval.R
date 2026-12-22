@@ -30,7 +30,8 @@
 #' [eml_leafcount()] report violations in the same format. The four
 #' inspectors never evaluate the tree, so for a unary minus they offer
 #' only [tree_minus()], and only where it accepts the operand; otherwise
-#' they name the operand's own problem.
+#' they name the operand's own problem. All of them, and the simplifiers,
+#' reject an `expr` nested more than 1000 levels deep.
 #'
 #' @param expr an EML expression.
 #' @param vars named list of variable bindings, e.g. `list(x = 2)`.
@@ -55,6 +56,7 @@
 # put id:"ev_eval", label:"eml_eval (one-off)", node_type:"output", \
 #   input:"ast.internal"
 eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
+  .check_tree_depth("eml_eval", expr)
   if (!is_eml_expr(expr)) {
     .stop_not_eml("eml_eval", expr, eval_hint = TRUE)
   }

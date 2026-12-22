@@ -145,6 +145,7 @@ match_eml <- function(expr, pattern, bindings = list(), tol = 0) {
 #'   preserved for completeness).
 #' @export
 simplify_eml <- function(expr) {
+  .check_tree_depth("simplify_eml", expr)
   if (!.tree_uses_only_safe_heads(expr)) {
     stop(
       "simplify_eml: `expr` contains a call to a function that ",
@@ -623,6 +624,7 @@ simplify_eml <- function(expr) {
 # put id:"simp_native", label:"simplify_native (collapse to base R)", \
 #   node_type:"process", input:"ast.internal", output:"native_expr.internal"
 simplify_native <- function(expr, include_euler = TRUE, trace = FALSE) {
+  .check_tree_depth("simplify_native", expr)
   if (!.tree_uses_only_safe_heads(expr)) {
     stop(
       "simplify_native: `expr` contains a call to a function that ",

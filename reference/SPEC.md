@@ -192,6 +192,22 @@ the primary engine for SR training inner loops.
 
 ---
 
+### 2.4 Depth limit
+
+`eml_eval()`, `compile_eml()`, `eml_K()`, `eml_depth()`, `eml_rpn()`,
+`eml_leafcount()`, `simplify_eml()` and `simplify_native()` reject an
+input nested more than 1000 levels deep, before any other check. For a
+valid tree the nesting is `eml_depth()`. They all recurse, so without the
+limit a deep tree ended in a raw stack error, or, when `deparse()` met it
+on the error path, in an abort that `tryCatch()` cannot catch. The first
+function to fail on a valid tree was `eml_rpn()`, between depths 1215 and
+1261 (R 4.6.1, 8 MB C stack, installed package). The deepest catalog entry has depth 42.
+
+The check, `.check_tree_depth()`, measures nesting itself in a loop. It
+descends into every call, list and expression vector, not only `eml()`
+nodes, because the error path deparses those too. `is_eml_expr()` has no
+limit of its own.
+
 ## 3. Simplifier
 
 The simplifier is a tree rewriter. It accepts an EML expression and returns

@@ -404,13 +404,17 @@ Plus:
   `0xe9` keeps the shared message, and the offending line shows the
   node with that byte as `<e9>`, whether the symbol is the operand of
   `-`, the call head, a leaf two levels down, or an argument tag
-  (`` eml(`caf<e9>` = 1, 2) ``). At depth 6000 the
-  re-encoding overflows and the line falls back to the
-  `<cannot be deparsed ...>` placeholder (skipped on CRAN).
-- **Deep operand:** for `eml(-T, 1)` with a valid `T` of depth 6000,
-  `eml_K` and `eml_eval` raise the shared message and withhold the
-  `tree_minus()` fix, instead of the walker's raw "node stack overflow"
+  (`` eml(`caf<e9>` = 1, 2) ``). In a node of
+  depth 6000 the re-encoding overflows, and `.deparse_short()` falls back
+  to the `<cannot be deparsed ...>` placeholder (skipped on CRAN).
+- **Deep operand:** `.tree_minus_fix()` returns `NULL` for a valid operand
+  of depth 6000 instead of leaking the walker's "node stack overflow"
   (skipped on CRAN).
+- **Depth limit:** every entry point and both simplifiers reject depth
+  1001. All but `simplify_native()`, which is slow there, are tested to
+  accept depth 1000. A depth-6000 tree is also rejected behind `log()`, a
+  unary minus, a call head, an `eml()` with a missing argument, a list, an
+  expression vector and a classed call.
 
 ---
 

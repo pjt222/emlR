@@ -7,7 +7,7 @@
 compile_eml(expr)
 }
 \arguments{
-\item{expr}{an EML expression.}
+\item{expr}{an EML expression, at most 1000 levels deep.}
 }
 \value{
 A list with elements:

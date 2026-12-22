@@ -757,7 +757,8 @@ is_eml_expr <- function(x) {
   # is_eml_expr(), or an inspector's or the compiler's fall-through on a
   # node that is not a const, var, signed literal or well-formed eml()
   # node, which includes a malformed eml() such as eml(x, ) or a named
-  # one), so `violation` is non-NULL.
+  # one), or, from the simplifiers, with a node .is_eml_node() rejected,
+  # so `violation` is non-NULL.
   violation <- .eml_grammar_violation(expr)
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),
@@ -890,9 +891,9 @@ is_eml_var <- function(x) {
 }
 
 # Entry guard shared by simplify_eml() and simplify_native(). Without it
-# the rewrite rules, which match by position, would drop argument names
-# and surplus arguments: eml(y = x, x = 1) became exp(x), although R
-# evaluates it as exp(1) - log(x).
+# both would read named arguments by position: eml(y = x, x = 1) became
+# exp(x), although R evaluates it as exp(1) - log(x). simplify_eml() would
+# also rebuild a three-argument node from its first two arguments.
 .check_eml_nodes <- function(caller, expr) {
   malformed_node <- .first_malformed_eml_node(expr)
   if (!is.null(malformed_node)) {

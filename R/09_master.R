@@ -67,8 +67,8 @@ master_n_params <- function(depth) {
 build_master <- function(depth, var_name = "x") {
   depth <- .check_depth(depth, "build_master")
   slot_idx <- 0L
-  # eml_var() rejects "" and NA_character_, which as.name() would turn
-  # into a variable called `NA`.
+  # eml_var() rejects NA_character_, which as.name() would turn into a
+  # variable called `NA`.
   x_sym <- eml_var(var_name)
 
   build_input <- function(remaining_depth) {

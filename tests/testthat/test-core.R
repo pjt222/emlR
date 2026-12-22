@@ -117,6 +117,8 @@ test_that("eml_rpn matches paper for the K=7 log(x) expression", {
 test_that("NA_character_ is not a variable name in build_master or eml_eval", {
   expect_error(build_master(1, NA_character_), "non-NA character scalar")
   expect_error(build_master(1, ""), "non-NA character scalar")
+  expect_error(build_master(1, c("a", "b")), "non-NA character scalar")
+  expect_error(build_master(1, 1), "non-NA character scalar")
   expect_identical(build_master(1, as.name("z")), build_master(1, "z"))
 
   na_named <- structure(list(1, 2), names = c("x", NA))

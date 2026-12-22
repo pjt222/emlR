@@ -159,11 +159,25 @@ simplify_eml <- function(expr) {
 
 # Bindings for folding an eml() node without variables. The node may hold
 # any head the safe-heads guard admits, starting with the `-` in eml(-1, 1),
-# which the parser writes as `-`(1). .complex_fold_env() has all but sin
-# and cos; they are added here only, so that simplify_native() keeps
-# leaving sin(1) as it is.
+# which the parser writes as `-`(1). .complex_fold_env() lacks sin and
+# cos, and its `^` is the real one. Both are changed here only, so that
+# simplify_native() keeps leaving sin(1) and (-8)^(1/3) as they are.
 .eml_fold_env <- function() {
-  list2env(list(sin = sin, cos = cos), parent = .complex_fold_env())
+  list2env(
+    list(sin = sin, cos = cos, `^` = .principal_power),
+    parent = .complex_fold_env()
+  )
+}
+
+# `^` on the principal branch. Real `^` gives NaN for a negative base with
+# a fractional exponent. Only that case goes through complex numbers:
+# coercing every base would turn Inf^2 into Inf+NaNi.
+.principal_power <- function(base, exponent) {
+  if (is.numeric(base) && is.numeric(exponent) &&
+    isTRUE(base < 0 && exponent != round(exponent))) {
+    base <- as.complex(base)
+  }
+  base^exponent
 }
 
 # The recursion behind simplify_eml(), on input its guards have checked.
@@ -177,8 +191,8 @@ simplify_eml <- function(expr) {
   # rewrites `eml` nodes; any user-supplied non-eml call (exp/log/sqrt/
   # arithmetic, all permitted by the safe-heads guard above) is returned
   # unchanged, including a closed one such as `exp(1)` -- it is deliberately
-  # NOT constant-folded here, since simplify_eml's contract is to stay
-  # inside the EML grammar, not to evaluate base-R arithmetic.
+  # NOT constant-folded here, since simplify_eml's contract is to fold
+  # `eml` nodes. Inside a closed `eml` node it is evaluated with the node.
   if (!identical(expr[[1L]], as.name("eml"))) {
     return(expr)
   }

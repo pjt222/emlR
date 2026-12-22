@@ -365,3 +365,21 @@ test_that("simplify_eml folds nodes that hold signed literals or base-R calls", 
   # simplify_native() still leaves sin(1) alone.
   expect_identical(simplify_native(quote(sin(1))), quote(sin(1)))
 })
+
+test_that("simplify_eml folds powers on the principal branch", {
+  # Real `^` gives NaN for these two.
+  expect_equal(
+    simplify_eml(quote(eml((-8)^(1 / 3), 1))), exp(as.complex(-8)^(1 / 3))
+  )
+  expect_equal(simplify_eml(quote(eml((-8)^0.5, 1))), exp(sqrt(-8 + 0i)))
+  # Integer powers and infinite bases stay real.
+  expect_equal(simplify_eml(quote(eml((-2)^2, 1))), exp(4) + 0i)
+  expect_identical(simplify_eml(quote(eml(1, Inf^2))), complex(
+    real = -Inf, imaginary = 0
+  ))
+  # simplify_native() still keeps the power, on the literal base -8.
+  expect_identical(
+    simplify_native(quote(eml((-8)^0.5, 1))),
+    call("exp", call("^", -8, 0.5))
+  )
+})

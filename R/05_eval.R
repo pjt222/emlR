@@ -63,7 +63,8 @@ eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
     stop("eml_eval: `vars` must be a (possibly empty) named list.")
   }
   if (length(vars) > 0L &&
-    (is.null(names(vars)) || !all(nzchar(names(vars))))) {
+    (is.null(names(vars)) || anyNA(names(vars)) ||
+      !all(nzchar(names(vars))))) {
     stop("eml_eval: every entry of `vars` must be named.")
   }
   # Restrict the eval env: only the EML operator and the user-supplied

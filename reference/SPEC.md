@@ -246,7 +246,8 @@ of section 2, which names the first malformed `eml()` node.
 As shipped, `simplify_eml` is a single recursive pass that constant-folds
 any `eml` subtree with no free variables and otherwise recurses into the
 children; it is idempotent by construction. (This corrects the original
-"applied bottom-up to a fixed point" phrasing — see `ADR-002`.)
+"applied bottom-up to a fixed point" phrasing — see `ADR-002`.) A subtree
+that cannot be evaluated, such as `eml(log(8, 2), 1)`, is kept unfolded.
 
 | Rule | Pattern                              | Result           | Justification |
 |------|--------------------------------------|------------------|---------------|

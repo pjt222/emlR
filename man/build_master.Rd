@@ -9,7 +9,7 @@ build_master(depth, var_name = "x")
 \arguments{
 \item{depth}{integer >= 1.}
 
-\item{var_name}{character — the input variable name.}
+\item{var_name}{the input variable: anything \code{\link[=eml_var]{eml_var()}} accepts.}
 }
 \value{
 A \code{call}.

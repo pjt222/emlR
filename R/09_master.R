@@ -55,7 +55,7 @@ master_n_params <- function(depth) {
 #' left-subtree first, then root's right-subtree).
 #'
 #' @param depth integer >= 1.
-#' @param var_name character — the input variable name.
+#' @param var_name the input variable: anything [eml_var()] accepts.
 #' @return A `call`.
 #' @examples
 #' build_master(1)
@@ -67,7 +67,9 @@ master_n_params <- function(depth) {
 build_master <- function(depth, var_name = "x") {
   depth <- .check_depth(depth, "build_master")
   slot_idx <- 0L
-  x_sym <- as.name(var_name)
+  # eml_var() rejects NA_character_, which as.name() would turn into a
+  # variable called `NA`.
+  x_sym <- eml_var(var_name)
 
   build_input <- function(remaining_depth) {
     slot_idx <<- slot_idx + 1L

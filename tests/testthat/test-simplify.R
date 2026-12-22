@@ -340,3 +340,46 @@ test_that("the simplifiers reject a call in head position", {
   expect_error(simplify_eml(quote(exp()(x))), "vocabulary")
   expect_error(simplify_native(quote(eml()(x, 1))), "vocabulary")
 })
+
+test_that("simplify_eml folds nodes that hold signed literals or base-R calls", {
+  # `-1` parses to the call `-`(1), which the fold must be able to evaluate.
+  for (expr in list(
+    quote(eml(-1, 1)), quote(eml(1, -1)), quote(eml(-Inf, exp(1))),
+    quote(eml(-2, eml(+3, -4)))
+  )) {
+    folded <- simplify_eml(expr)
+    expect_true(is_eml_const(folded))
+    expect_equal(folded, as.complex(eval(expr, .complex_fold_env())))
+  }
+  expect_identical(
+    simplify_eml(quote(eml(eml(-1, 1), x)))[[3L]], quote(x)
+  )
+  # Principal branch: log(-1) is i*pi, not NaN.
+  expect_equal(simplify_eml(quote(eml(1, -1))), exp(1) - 1i * pi)
+  expect_equal(simplify_eml(quote(eml(log(-1), 1))), -1 + 0i)
+  expect_equal(simplify_eml(quote(eml(sin(1), 1))), exp(sin(1)) + 0i)
+  # Not foldable: kept, not an error.
+  expect_identical(
+    simplify_eml(quote(eml(log(8, 2), 1))), quote(eml(log(8, 2), 1))
+  )
+  # simplify_native() still leaves sin(1) alone.
+  expect_identical(simplify_native(quote(sin(1))), quote(sin(1)))
+})
+
+test_that("simplify_eml folds powers on the principal branch", {
+  # Real `^` gives NaN for these two.
+  expect_equal(
+    simplify_eml(quote(eml((-8)^(1 / 3), 1))), exp(as.complex(-8)^(1 / 3))
+  )
+  expect_equal(simplify_eml(quote(eml((-8)^0.5, 1))), exp(sqrt(-8 + 0i)))
+  # Integer powers and Inf^2 stay real.
+  expect_equal(simplify_eml(quote(eml((-2)^2, 1))), exp(4) + 0i)
+  expect_identical(simplify_eml(quote(eml(1, Inf^2))), complex(
+    real = -Inf, imaginary = 0
+  ))
+  # simplify_native() still keeps the power, on the literal base -8.
+  expect_identical(
+    simplify_native(quote(eml((-8)^0.5, 1))),
+    call("exp", call("^", -8, 0.5))
+  )
+})

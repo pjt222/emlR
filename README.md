@@ -108,21 +108,12 @@ flowchart LR
     mas_fit --> mas_recover
 
     %% Styling
-    classDef inputStyle fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e40af
-    class con_build inputStyle
-    class cat_catalog inputStyle
-    class mas_data inputStyle
+    classDef inputStyle fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#075985
+    class con_build,cat_catalog,mas_data inputStyle
     classDef processStyle fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#5b21b6
-    class bc_compile processStyle
-    class simp_native processStyle
-    class mas_build processStyle
-    class mas_fit processStyle
-    classDef outputStyle fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#15803d
-    class ins_metrics outputStyle
-    class ev_eval outputStyle
-    class bc_run outputStyle
-    class cat_verify outputStyle
-    class mas_recover outputStyle
+    class bc_compile,simp_native,mas_build,mas_fit processStyle
+    classDef outputStyle fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#166534
+    class ins_metrics,ev_eval,bc_run,cat_verify,mas_recover outputStyle
 ```
 <!-- PUTIOR-WORKFLOW-END -->
 

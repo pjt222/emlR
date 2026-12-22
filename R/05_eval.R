@@ -56,8 +56,7 @@
 # put id:"ev_eval", label:"eml_eval (one-off)", node_type:"output", \
 #   input:"ast.internal"
 eml_eval <- function(expr, vars = list(), real = FALSE, tol = 1e-8) {
-  .check_tree_depth("eml_eval", expr)
-  if (!is_eml_expr(expr)) {
+  if (!is.null(.eml_grammar_violation(expr, caller = "eml_eval"))) {
     .stop_not_eml("eml_eval", expr, eval_hint = TRUE)
   }
   if (!is.list(vars)) {

@@ -41,6 +41,11 @@ on the structured \code{log} pattern):
 \item{C-exp-log}{\verb{exp(log(_x))} → \verb{_x}}
 }
 Constant subtrees are folded as a final step.
+
+Some rules make a tree deeper: \code{eml(0, T)} becomes \code{1 - log(T)}. A deep
+tree of such nodes can therefore be too deep to simplify although it is
+within the 1000-level limit (see \code{\link[=eml_eval]{eml_eval()}}), and the result of a deep
+tree can itself exceed the limit. Both are reported as errors.
 }
 \examples{
 simplify_native(quote(eml(x, 1))) # exp(x)

@@ -74,16 +74,20 @@ is_eml_expr <- function(x) {
 # The wrapping list keeps an offending NULL distinct from "no violation".
 # The left-first order matches the inspectors' recursion, so every entry
 # point names the same node for the same input.
-.eml_grammar_violation <- function(x) {
+# With a `caller`, the walk also enforces .MAX_TREE_DEPTH in its name.
+.eml_grammar_violation <- function(x, caller = NULL, level = 1L) {
   if (is_eml_const(x) || is_eml_var(x)) {
     return(NULL)
   }
   if (.is_eml_node(x)) {
-    left_violation <- .eml_grammar_violation(x[[2L]])
+    if (!is.null(caller) && level > .MAX_TREE_DEPTH) {
+      .stop_too_deep(caller)
+    }
+    left_violation <- .eml_grammar_violation(x[[2L]], caller, level + 1L)
     if (!is.null(left_violation)) {
       return(left_violation)
     }
-    return(.eml_grammar_violation(x[[3L]]))
+    return(.eml_grammar_violation(x[[3L]], caller, level + 1L))
   }
   # Unary +/- on a numeric/complex literal: R's parser turns the source
   # literal `-1` into call("-", 1), so an `eml(...)` argument written as
@@ -589,8 +593,8 @@ is_eml_expr <- function(x) {
 # gate stops at the `-` without descending, so this is the first walk of
 # the operand; one too deep for the walker overflows the stack (depth
 # 6000 does), and that counts as no fix rather than leaking the error.
-# .check_tree_depth() keeps such an operand from reaching here through an
-# entry point; the tryCatch() is a second line of defence.
+# .stop_not_eml() rejects such an operand before it gets here; the
+# tryCatch() is a second line of defence.
 .tree_minus_fix <- function(operand) {
   operand_is_eml <- tryCatch(is_eml_expr(operand), error = function(e) FALSE)
   if (!operand_is_eml) {
@@ -716,8 +720,8 @@ is_eml_expr <- function(x) {
 # and a node deep enough (depth 50000 with an 8 MB C stack, measured)
 # aborts to top level with "segfault from C stack overflow", which
 # tryCatch() cannot catch: Rscript halts with status 1, and an
-# interactive session returns to the prompt. Every entry point therefore
-# runs .check_tree_depth() before anything that can end here.
+# interactive session returns to the prompt. .stop_not_eml() therefore
+# runs .check_tree_depth() on the node first.
 # deparse() has already escaped control characters; format characters
 # are escaped here, before the cut, so they count towards the bound.
 .deparse_short <- function(x, max_chars = 60L) {
@@ -763,6 +767,7 @@ is_eml_expr <- function(x) {
   # one), or, from the simplifiers, with a node .is_eml_node() rejected,
   # so `violation` is non-NULL.
   violation <- .eml_grammar_violation(expr)
+  .check_tree_depth(caller, violation$node)
   message_lines <- c(
     sprintf("%s: `expr` is not an EML expression.", caller),
     paste("Offending subexpression:", .deparse_short(violation$node)),
@@ -846,7 +851,8 @@ is_eml_var <- function(x) {
   "+", "-", "*", "/", "^", "("
 )
 
-.tree_uses_only_safe_heads <- function(x) {
+# The walk also enforces .MAX_TREE_DEPTH, in the name of `caller`.
+.tree_uses_only_safe_heads <- function(x, caller, level = 1L) {
   if (is.atomic(x) && length(x) == 1L) {
     return(TRUE)
   }
@@ -854,15 +860,22 @@ is_eml_var <- function(x) {
     return(TRUE)
   }
   if (is.call(x)) {
-    head_name <- tryCatch(as.character(x[[1L]]),
-      error = function(e) ""
-    )
+    # as.character() on a call deparses it, which aborts R on a deep head
+    # such as f()()()..., and reads the head of exp()(x) as "exp".
+    call_head <- x[[1L]]
+    if (!is.name(call_head) && !is.character(call_head)) {
+      return(FALSE)
+    }
+    head_name <- as.character(call_head)
     if (length(head_name) != 1L ||
       !head_name %in% .SAFE_SIMPLIFIER_HEADS) {
       return(FALSE)
     }
+    if (level > .MAX_TREE_DEPTH && !.is_signed_literal(x)) {
+      .stop_too_deep(caller)
+    }
     for (i in seq_len(length(x) - 1L) + 1L) {
-      if (!.tree_uses_only_safe_heads(x[[i]])) {
+      if (!.tree_uses_only_safe_heads(x[[i]], caller, level + 1L)) {
         return(FALSE)
       }
     }
@@ -909,55 +922,86 @@ is_eml_var <- function(x) {
 # without a limit a deep tree ends in a raw stack error, or in an abort
 # that tryCatch() cannot catch (see .deparse_short()). Measured on R 4.6.1
 # with an 8 MB C stack and the package installed (byte-compiled), the
-# first to fail on a valid tree was eml_rpn(), between depths 1215 and
-# 1261. The deepest catalog entry has depth 42.
+# first of the evaluators and inspectors to fail on a plain chain is
+# eml_eval(), between depths 1726 and 1773. simplify_native() can fail
+# below 1000, because its rules can deepen a tree; it reports that itself.
+# The deepest catalog entry has depth 42.
 .MAX_TREE_DEPTH <- 1000L
 
-# Stop if `expr` is nested deeper than .MAX_TREE_DEPTH. It measures
-# nesting itself, level by level in a loop: a recursive check would
-# overflow on the input it is meant to stop, and one built on the grammar
-# walker would never see T in log(T). Lists and expression vectors count
-# as levels too, since the error path deparses them as well. For a valid
-# tree the nesting equals eml_depth(): a signed literal, the call
-# `-`(1), is a leaf.
-.check_tree_depth <- function(caller, expr) {
-  level_nodes <- list(expr)
+# The walks over a tree count their level and stop here past the limit.
+# They see only what they walk: a grammar violation ends the walk above
+# whatever the offending node holds, which .check_tree_depth() covers.
+.stop_too_deep <- function(caller) {
+  stop(
+    sprintf(
+      "%s: `expr` is nested more than %d levels deep, the most emlR accepts.",
+      caller, .MAX_TREE_DEPTH
+    ),
+    call. = FALSE
+  )
+}
+
+# Stop if an offending node, about to be deparsed for an error message, is
+# nested deeper than .MAX_TREE_DEPTH, as T in log(T) can be. It measures
+# level by level in a loop, since a recursive check would overflow on the
+# input it is meant to stop, and it enters everything deparse() would.
+# Only the error path pays for it.
+.check_tree_depth <- function(caller, node) {
+  level_nodes <- list(node)
   for (level in seq_len(.MAX_TREE_DEPTH)) {
-    level_nodes <- level_nodes[vapply(level_nodes, .has_children, NA)]
+    level_nodes <- .nested_parts(level_nodes)
     if (length(level_nodes) == 0L) {
       return(invisible(NULL))
     }
-    level_nodes <- unlist(
-      lapply(level_nodes, .node_children),
-      recursive = FALSE, use.names = FALSE
-    )
   }
-  is_too_deep <- vapply(level_nodes, function(node) {
-    .has_children(node) && !.is_signed_literal(node)
-  }, NA)
-  if (any(is_too_deep)) {
-    stop(
-      sprintf(
-        "%s: `expr` is nested more than %d levels deep, the most emlR accepts.",
-        caller, .MAX_TREE_DEPTH
-      ),
-      call. = FALSE
-    )
+  if (length(.nested_parts(level_nodes)) > 0L) {
+    .stop_too_deep(caller)
   }
   invisible(NULL)
 }
 
-.has_children <- function(x) {
-  is.call(x) || is.expression(x) || is.list(x)
+# Everything one level below `nodes` that deparse() or a tree walk could
+# descend into: the elements of calls, lists and expression vectors, the
+# formals and body of functions, and the attributes of any object (S4
+# slots are attributes). deparse() does not enter environments, so neither
+# does this. No method may run on the input: is.recursive(), is.object() and attributes() do not dispatch, and
+# classed nodes are unclassed before anything that would.
+.nested_parts <- function(nodes) {
+  attribute_parts <- unlist(
+    lapply(nodes, attributes),
+    recursive = FALSE, use.names = FALSE
+  )
+  nodes <- nodes[vapply(nodes, is.recursive, NA)]
+  node_types <- vapply(nodes, typeof, "")
+  is_plain <- node_types %in% c("language", "list", "pairlist")
+  parts <- unlist(
+    lapply(.drop_classes(nodes[is_plain]), as.vector, "list"),
+    recursive = FALSE, use.names = FALSE
+  )
+  if (!all(is_plain)) {
+    # as.vector() copies the elements of an expression vector recursively,
+    # which overflows on a deep one, so they are read one by one.
+    expression_parts <- lapply(
+      .drop_classes(nodes[node_types == "expression"]),
+      function(x) lapply(seq_along(x), function(i) x[[i]])
+    )
+    function_parts <- lapply(
+      nodes[node_types == "closure"],
+      function(f) list(formals(f), body(f))
+    )
+    parts <- c(
+      parts,
+      unlist(expression_parts, recursive = FALSE, use.names = FALSE),
+      unlist(function_parts, recursive = FALSE, use.names = FALSE)
+    )
+  }
+  c(parts, attribute_parts)
 }
 
-# unclass() and .subset2() keep a class attribute from dispatching to a
-# method; nothing in `expr` may run. An expression vector is read element
-# by element because as.vector() copies its elements recursively, which
-# overflows on a deep one.
-.node_children <- function(x) {
-  if (is.expression(x)) {
-    return(lapply(seq_along(x), function(i) .subset2(x, i)))
+.drop_classes <- function(nodes) {
+  is_classed <- vapply(nodes, is.object, NA)
+  if (any(is_classed)) {
+    nodes[is_classed] <- lapply(nodes[is_classed], unclass)
   }
-  as.vector(unclass(x), "list")
+  nodes
 }

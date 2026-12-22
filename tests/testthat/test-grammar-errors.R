@@ -1079,7 +1079,8 @@ test_that("every entry point accepts depth 1000 and rejects 1001", {
   # needs more nested evaluations per level than the default 5000 allow.
   old_options <- options(expressions = 20000L)
   on.exit(options(old_options), add = TRUE)
-  # simplify_native() accepts depth 1000 too, but takes most of a minute.
+  # simplify_native() is left out: it takes most of a minute on these
+  # chains, and runs out of stack on others (tested below).
   accepting <- setdiff(names(depth_limited), "simplify_native")
   for (add_level in list(left_level, right_level)) {
     at_limit <- chain_of_depth(1000L, add_level)
@@ -1108,14 +1109,49 @@ test_that("the depth limit also covers trees the grammar walker stops at", {
   expression_vector[[1L]] <- deep_tree
   deep_inputs <- list(
     call("log", deep_tree), call("eml", call("-", deep_tree), 1),
-    call("eml", deep_tree, quote(expr = )), deep_head,
-    expression_vector, list(deep_tree),
-    structure(call("f", deep_tree), class = "some_class")
+    call("eml", deep_tree, quote(expr = ))
   )
-  for (input in deep_inputs) {
-    for (caller in names(depth_limited)) {
+  # The simplifiers reject these by their head or type, without a deparse.
+  outside_vocabulary <- list(
+    deep_head, expression_vector, list(deep_tree),
+    structure(call("f", deep_tree), class = "some_class"),
+    call("eml", as.function(list(deep_tree)), 1),
+    call("eml", structure(c(1, 2), some_attribute = deep_tree), 1)
+  )
+  simplifiers <- c("simplify_eml", "simplify_native")
+  for (caller in names(depth_limited)) {
+    for (input in deep_inputs) {
       expect_too_deep(caller, input)
     }
+    for (input in outside_vocabulary) {
+      if (caller %in% simplifiers) {
+        expect_error(depth_limited[[caller]](input), "vocabulary")
+      } else {
+        expect_too_deep(caller, input)
+      }
+    }
+  }
+  # Reported as malformed by the simplifiers too, so deparsed there.
+  hidden_in_attribute <- call("eml", structure(1, some_attribute = deep_tree))
+  for (caller in names(depth_limited)) {
+    expect_too_deep(caller, hidden_in_attribute)
+  }
+})
+
+test_that("the depth check runs no methods of classed input", {
+  # Registered, not just defined here, so dispatch from the package sees
+  # them. The class name is unique to this test.
+  for (generic in c("length", "[[", "as.vector", "as.list")) {
+    registerS3method(generic, "emlr_test_trap", function(x, ...) {
+      stop("a method ran")
+    }, envir = baseenv())
+  }
+  trap <- function(x) structure(x, class = "emlr_test_trap")
+  for (input in list(
+    trap(expression(a)), trap(call("f", 1)), trap(list(1)), trap(1),
+    call("-", trap(1))
+  )) {
+    expect_error(.check_tree_depth("caller", input), NA)
   }
 })
 

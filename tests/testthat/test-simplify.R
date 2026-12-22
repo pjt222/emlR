@@ -319,3 +319,24 @@ test_that("the malformed-node guard leaves other accepted input alone", {
   expect_error(simplify_eml(bad), "vocabulary")
   expect_error(simplify_native(bad), "vocabulary")
 })
+
+test_that("simplify_native reports running out of stack in its own words", {
+  # Within the depth limit, but rule N6 doubles the depth of this chain.
+  skip_on_cran()
+  deep_tree <- quote(x)
+  for (level in seq_len(900L)) {
+    deep_tree <- call("eml", 0, deep_tree)
+  }
+  expect_error(
+    simplify_native(deep_tree),
+    "simplify_native: `expr` is too deep to simplify", fixed = TRUE
+  )
+  # Any other error passes through unchanged.
+  expect_error(.report_overflow("caller", stop("other")), "^other$")
+})
+
+test_that("the simplifiers reject a call in head position", {
+  # Its deparsed head used to pass for the name `exp`.
+  expect_error(simplify_eml(quote(exp()(x))), "vocabulary")
+  expect_error(simplify_native(quote(eml()(x, 1))), "vocabulary")
+})

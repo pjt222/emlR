@@ -28,17 +28,20 @@
 # put id:"ins_metrics", label:"Inspect: K, depth, RPN", node_type:"output", \
 #   input:"ast.internal"
 eml_K <- function(expr) {
-  .check_tree_depth("eml_K", expr)
   .eml_K_node(expr)
 }
 
-.eml_K_node <- function(expr) {
+.eml_K_node <- function(expr, level = 1L) {
   expr <- .fold_signed_literal(expr)
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
   if (.is_eml_node(expr)) {
-    return(1L + .eml_K_node(expr[[2L]]) + .eml_K_node(expr[[3L]]))
+    if (level > .MAX_TREE_DEPTH) {
+      .stop_too_deep("eml_K")
+    }
+    return(1L + .eml_K_node(expr[[2L]], level + 1L) +
+      .eml_K_node(expr[[3L]], level + 1L))
   }
   .stop_not_eml("eml_K", expr)
 }
@@ -57,17 +60,20 @@ eml_K <- function(expr) {
 #' @seealso [eml_K()] for the paper's total node count.
 #' @export
 eml_leafcount <- function(expr) {
-  .check_tree_depth("eml_leafcount", expr)
   .eml_leafcount_node(expr)
 }
 
-.eml_leafcount_node <- function(expr) {
+.eml_leafcount_node <- function(expr, level = 1L) {
   expr <- .fold_signed_literal(expr)
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(1L)
   }
   if (.is_eml_node(expr)) {
-    return(.eml_leafcount_node(expr[[2L]]) + .eml_leafcount_node(expr[[3L]]))
+    if (level > .MAX_TREE_DEPTH) {
+      .stop_too_deep("eml_leafcount")
+    }
+    return(.eml_leafcount_node(expr[[2L]], level + 1L) +
+      .eml_leafcount_node(expr[[3L]], level + 1L))
   }
   .stop_not_eml("eml_leafcount", expr)
 }
@@ -86,17 +92,22 @@ eml_leafcount <- function(expr) {
 #' @family eml_inspectors
 #' @export
 eml_depth <- function(expr) {
-  .check_tree_depth("eml_depth", expr)
   .eml_depth_node(expr)
 }
 
-.eml_depth_node <- function(expr) {
+.eml_depth_node <- function(expr, level = 1L) {
   expr <- .fold_signed_literal(expr)
   if (is_eml_const(expr) || is_eml_var(expr)) {
     return(0L)
   }
   if (.is_eml_node(expr)) {
-    return(1L + max(.eml_depth_node(expr[[2L]]), .eml_depth_node(expr[[3L]])))
+    if (level > .MAX_TREE_DEPTH) {
+      .stop_too_deep("eml_depth")
+    }
+    return(1L + max(
+      .eml_depth_node(expr[[2L]], level + 1L),
+      .eml_depth_node(expr[[3L]], level + 1L)
+    ))
   }
   .stop_not_eml("eml_depth", expr)
 }
@@ -116,11 +127,10 @@ eml_depth <- function(expr) {
 #' @family eml_inspectors
 #' @export
 eml_rpn <- function(expr) {
-  .check_tree_depth("eml_rpn", expr)
   .eml_rpn_node(expr)
 }
 
-.eml_rpn_node <- function(expr) {
+.eml_rpn_node <- function(expr, level = 1L) {
   expr <- .fold_signed_literal(expr)
   if (is_eml_const(expr)) {
     return(format(expr))
@@ -129,10 +139,13 @@ eml_rpn <- function(expr) {
     return(as.character(expr))
   }
   if (.is_eml_node(expr)) {
+    if (level > .MAX_TREE_DEPTH) {
+      .stop_too_deep("eml_rpn")
+    }
     # Evaluated before paste(), not as its lazy arguments, which would
     # nest paste()'s own frames at every level.
-    left_text <- .eml_rpn_node(expr[[2L]])
-    right_text <- .eml_rpn_node(expr[[3L]])
+    left_text <- .eml_rpn_node(expr[[2L]], level + 1L)
+    right_text <- .eml_rpn_node(expr[[3L]], level + 1L)
     return(paste(left_text, right_text, "E"))
   }
   .stop_not_eml("eml_rpn", expr)

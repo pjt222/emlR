@@ -410,11 +410,12 @@ Plus:
 - **Deep operand:** `.tree_minus_fix()` returns `NULL` for a valid operand
   of depth 6000 instead of leaking the walker's "node stack overflow"
   (skipped on CRAN).
-- **Depth limit:** every entry point and both simplifiers reject depth
-  1001. All but `simplify_native()`, which is slow there, are tested to
-  accept depth 1000. A depth-6000 tree is also rejected behind `log()`, a
-  unary minus, a call head, an `eml()` with a missing argument, a list, an
-  expression vector and a classed call.
+- **Depth limit:** all eight functions reject depth 1001; all but
+  `simplify_native()` are tested to accept depth 1000. A depth-6000 tree is
+  rejected cleanly behind `log()`, a unary minus, a call head, an `eml()`
+  with a missing argument, a list, an expression vector, a classed call, a
+  function body and an attribute. The check runs no methods of classed
+  input. `simplify_native()` reports running out of stack in its own words.
 
 ---
 

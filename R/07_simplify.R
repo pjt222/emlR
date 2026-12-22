@@ -157,7 +157,18 @@ simplify_eml <- function(expr) {
   .simplify_eml_node(expr)
 }
 
+# Bindings for folding an eml() node without variables. The node may hold
+# any head the safe-heads guard admits, starting with the `-` in eml(-1, 1),
+# which the parser writes as `-`(1). .complex_fold_env() has all but sin
+# and cos; they are added here only, so that simplify_native() keeps
+# leaving sin(1) as it is.
+.eml_fold_env <- function() {
+  list2env(list(sin = sin, cos = cos), parent = .complex_fold_env())
+}
+
 # The recursion behind simplify_eml(), on input its guards have checked.
+# A node that cannot be evaluated, such as eml(log(8, 2), 1) (the fold's
+# log() takes one argument), is kept instead of folded.
 .simplify_eml_node <- function(expr) {
   if (!is.call(expr)) {
     return(expr)
@@ -172,7 +183,10 @@ simplify_eml <- function(expr) {
     return(expr)
   }
   if (length(all.vars(expr)) == 0L) {
-    return(eval(expr, list2env(list(eml = eml), parent = emptyenv())))
+    folded <- tryCatch(eval(expr, .eml_fold_env()), error = function(e) NULL)
+    if (!is.null(folded)) {
+      return(folded)
+    }
   }
   call("eml", .simplify_eml_node(expr[[2L]]), .simplify_eml_node(expr[[3L]]))
 }

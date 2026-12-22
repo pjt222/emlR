@@ -16,7 +16,7 @@ An EML expression (literal, name, or call).
 \describe{
 \item{numeric / complex (length 1)}{passed through unchanged.}
 \item{character (length 1)}{interpreted as a variable name and
-converted via \code{\link[=as.name]{as.name()}}.}
+converted via \code{\link[=as.name]{as.name()}}; \code{""} and \code{NA_character_} are errors.}
 \item{\code{name} or \code{call}}{passed through unchanged.}
 \item{anything else}{error.}
 }

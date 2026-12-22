@@ -41,11 +41,13 @@ poorly, what `call` already does for free:
 
 ```r
 eml_const(v)         # returns v unchanged if numeric/complex
-eml_var(name)        # as.name(name); accepts string or already-name
+eml_var(name)        # as.name(name); accepts string or already-name;
+                     # "" and NA_character_ stop()
 eml_node(l, r)       # call("eml", l, r) after coercing children
                      # via as_eml_expr()
-as_eml_expr(x)       # accepts numeric -> stays; character -> as.name;
-                     # call/name -> stays; otherwise stop()
+as_eml_expr(x)       # accepts numeric -> stays; character -> as.name
+                     # ("" and NA_character_ stop()); call/name ->
+                     # stays; otherwise stop()
                      # No single-letter shorthand is exported (E was
                      # dropped to avoid masking igraph::E and to avoid
                      # case-collision between Eml.Rd and eml.Rd on
@@ -133,9 +135,9 @@ fix where one exists. For example:
   minus takes: a name, a call, or a plain numeric, complex or logical
   vector, so `-"a"` gets none. `tree_minus()` is offered only where
   `as_eml_expr()` accepts the operand: a name, a call, a single number
-  or a single non-empty string, so `-TRUE` gets only the exact route.
-  With neither (`NULL`, a list, a function, `""`), the message gives the
-  operand's own reason instead. Code is
+  or a single non-empty, non-`NA` string, so `-TRUE` gets only the exact
+  route. With neither (`NULL`, a list, a function, `""`,
+  `NA_character_`), the message gives the operand's own reason instead. Code is
   spliced into a message only when its deparse fits on one line, holds
   no Unicode format character, and parses. The exact route's code must
   also parse back to the same negation, up to the parentheses, negative
@@ -161,7 +163,9 @@ fix where one exists. For example:
   its `tree_*` constructor, matched on head and argument count. Other
   heads point to `eml_catalog()`.
 - A string is pointed to `str2lang()` or `eml_var()`, and a length-1
-  expression vector to its element.
+  expression vector to its element. `NA_character_` is reported as a
+  missing string, with no fix: `eml_var()` rejects it, and it holds no
+  code to parse.
 
 One internal walker, `.eml_grammar_violation()`, defines `is_eml_expr()`,
 and the error path reuses it to find the offending node. The inspectors

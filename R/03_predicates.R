@@ -174,11 +174,15 @@ is_eml_expr <- function(x) {
 # likely meant to be parsed; a plain name, to become a variable.
 # str2lang() only parses; nothing is evaluated.
 .eml_string_violation_reason <- function(text) {
-  parsed <- if (is.na(text)) {
-    NULL
-  } else {
-    tryCatch(str2lang(text), error = function(e) NULL)
+  # A missing string has no name or code to recover, and eml_var() rejects
+  # it, so neither fix below applies.
+  if (is.na(text)) {
+    return(paste0(
+      "NA_character_ is a missing string; it holds neither a variable name ",
+      "nor R code."
+    ))
   }
+  parsed <- tryCatch(str2lang(text), error = function(e) NULL)
   if (is.call(parsed)) {
     text_code <- .deparse_for_hint(text)
     fix_text <- if (is.null(text_code)) {
@@ -407,8 +411,8 @@ is_eml_expr <- function(x) {
   # complex or logical vector; -"a" and -NULL fail in R itself. The
   # inspectors never evaluate, so a route through `vars` means nothing to
   # them. tree_minus() goes through as_eml_expr(), which takes a name, a
-  # call, a single number or a single non-empty string ("a" names the
-  # variable a). It is asked directly, so the two cannot drift apart.
+  # call, a single number or a single non-empty, non-NA string ("a" names
+  # the variable a). It is asked directly, so the two cannot drift apart.
   has_exact_route <- evaluates && (is.name(operand) || is.call(operand) ||
     ((is.numeric(operand) || is.complex(operand) || is.logical(operand)) &&
       !is.object(operand)))
@@ -419,8 +423,8 @@ is_eml_expr <- function(x) {
     },
     error = function(e) FALSE
   )
-  # Where neither applies (NULL, a list, a function, an empty string), the
-  # operand cannot appear in a tree at all; say that instead.
+  # Where neither applies (NULL, a list, a function, an empty or NA
+  # string), the operand cannot appear in a tree at all; say that instead.
   if (!has_exact_route && !has_tree_minus) {
     return(paste(message_text, .eml_violation_reason(operand, evaluates)))
   }

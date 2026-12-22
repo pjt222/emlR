@@ -693,11 +693,29 @@ test_that("string and expression inputs get the fix that matches them", {
   )
 
   # Text that is neither: no specific fix, and never eml_var("").
-  for (text in list("", NA_character_, "1 +")) {
+  for (text in list("", "1 +")) {
     message_text <- grammar_error_message(eml_eval(text))
     expect_match(message_text, "use eml_var() for a variable name",
       fixed = TRUE
     )
+  }
+
+  # A missing string gets its own reason, with no fix that would fail:
+  # eml_var() and tree_minus() both reject it. Alone, as a child, and
+  # under a minus, for an evaluator and an inspector.
+  na_inputs <- list(
+    NA_character_, call("eml", NA_character_, 1),
+    quote(eml(-NA_character_, 1))
+  )
+  for (input in na_inputs) {
+    for (entry_point in list(eml_eval, eml_K)) {
+      message_text <- grammar_error_message(entry_point(input))
+      expect_match(message_text, "NA_character_ is a missing string",
+        fixed = TRUE
+      )
+      expect_false(grepl("eml_var(", message_text, fixed = TRUE))
+      expect_false(grepl("tree_minus(", message_text, fixed = TRUE))
+    }
   }
 
   # An expression vector, as parse(text = ...) returns: pass the element.

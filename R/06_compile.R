@@ -19,7 +19,7 @@
 #' each interior node emits an EML. The constants pool deduplicates
 #' identical literals (`eml(1, eml(1, x))` has one shared entry for `1`).
 #'
-#' @param expr an EML expression.
+#' @param expr an EML expression, at most 1000 levels deep.
 #' @return A list with elements:
 #' \describe{
 #'   \item{`ops`}{integer vector of opcodes (0 LIT, 1 VAR, 2 EML).}
@@ -41,13 +41,13 @@
 # put id:"bc_compile", label:"compile_eml", node_type:"process", \
 #   input:"ast.internal", output:"bytecode.internal"
 compile_eml <- function(expr) {
-  if (!is_eml_expr(expr)) {
+  if (!is.null(.eml_grammar_violation(expr, caller = "compile_eml"))) {
     .stop_not_eml("compile_eml", expr)
   }
 
   # Pre-size the buffers using the K (total node count); each node emits
   # exactly one opcode.
-  K <- eml_K(expr)
+  K <- .eml_K_node(expr)
   ops <- integer(K)
   args <- integer(K)
   pos <- 0L
@@ -100,7 +100,7 @@ compile_eml <- function(expr) {
       walk(e[[3L]])
       emit(.OP_EML, 0L)
     } else {
-      # Unreachable behind the is_eml_expr() gate above; routed to the
+      # Unreachable behind the grammar gate above; routed to the
       # shared error so every entry point reports violations one way.
       .stop_not_eml("compile_eml", e)
     }

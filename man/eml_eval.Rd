@@ -45,7 +45,8 @@ first offending subexpression and, where one exists, a fix.
 \code{\link[=eml_leafcount]{eml_leafcount()}} report violations in the same format. The four
 inspectors never evaluate the tree, so for a unary minus they offer
 only \code{\link[=tree_minus]{tree_minus()}}, and only where it accepts the operand; otherwise
-they name the operand's own problem.
+they name the operand's own problem. All of them, and the simplifiers,
+reject an \code{expr} nested more than 1000 levels deep.
 }
 \examples{
 # exp(2)

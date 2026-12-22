@@ -145,7 +145,7 @@ match_eml <- function(expr, pattern, bindings = list(), tol = 0) {
 #'   preserved for completeness).
 #' @export
 simplify_eml <- function(expr) {
-  if (!.tree_uses_only_safe_heads(expr)) {
+  if (!.tree_uses_only_safe_heads(expr, "simplify_eml")) {
     stop(
       "simplify_eml: `expr` contains a call to a function that ",
       "is not part of the EML or simplifier vocabulary. Allowed ",
@@ -603,6 +603,11 @@ simplify_eml <- function(expr) {
 #' }
 #' Constant subtrees are folded as a final step.
 #'
+#' Some rules make a tree deeper: `eml(0, T)` becomes `1 - log(T)`. A deep
+#' tree of such nodes can therefore be too deep to simplify although it is
+#' within the 1000-level limit (see [eml_eval()]), and the result of a deep
+#' tree can itself exceed the limit. Both are reported as errors.
+#'
 #' @param expr an EML expression (or any R `call` for re-application).
 #'   Every `eml()` call in it must have exactly two positional
 #'   arguments; a missing, surplus or named argument is an error.
@@ -623,7 +628,7 @@ simplify_eml <- function(expr) {
 # put id:"simp_native", label:"simplify_native (collapse to base R)", \
 #   node_type:"process", input:"ast.internal", output:"native_expr.internal"
 simplify_native <- function(expr, include_euler = TRUE, trace = FALSE) {
-  if (!.tree_uses_only_safe_heads(expr)) {
+  if (!.tree_uses_only_safe_heads(expr, "simplify_native")) {
     stop(
       "simplify_native: `expr` contains a call to a function that ",
       "is not part of the EML or simplifier vocabulary. Allowed ",
@@ -653,15 +658,18 @@ simplify_native <- function(expr, include_euler = TRUE, trace = FALSE) {
   # `eml(log(0), _y)` for the C-eml-log0 rule. Other constants
   # (`log(1) -> 0`, `exp(1) -> e`) collapse, freeing cleanup rules like
   # `0 - _x -> -_x` to fire on the next pass.
-  prev <- NULL
-  curr <- expr
-  iter <- 0L
-  while (!identical(curr, prev) && iter < 200L) {
-    prev <- curr
-    curr <- .rewrite_top_down(curr, rules, trace_env)
-    curr <- .fold_constants(curr)
-    iter <- iter + 1L
-  }
+  curr <- .report_overflow("simplify_native", {
+    prev <- NULL
+    curr <- expr
+    iter <- 0L
+    while (!identical(curr, prev) && iter < 200L) {
+      prev <- curr
+      curr <- .rewrite_top_down(curr, rules, trace_env)
+      curr <- .fold_constants(curr)
+      iter <- iter + 1L
+    }
+    curr
+  })
 
   if (isTRUE(trace)) {
     return(list(
@@ -671,6 +679,27 @@ simplify_native <- function(expr, include_euler = TRUE, trace = FALSE) {
     ))
   }
   curr
+}
+
+# Evaluate `code`; if it runs out of stack, say so in the package's words.
+# The depth limit cannot prevent this for simplify_native(): its rules can
+# deepen a tree (N6 turns eml(0, T) into 1 - log(T), two levels for one),
+# so whether a tree within the limit fits depends on its shape. The
+# messages are matched because R before 4.2 gives these errors no class.
+.report_overflow <- function(caller, code) {
+  overflow_pattern <-
+    "stack overflow|C stack usage|nested too deeply|infinite recursion"
+  tryCatch(code, error = function(e) {
+    if (inherits(e, "stackOverflowError") ||
+      grepl(overflow_pattern, conditionMessage(e))) {
+      stop(
+        caller, ": `expr` is too deep to simplify; ",
+        "rewriting it ran out of stack.",
+        call. = FALSE
+      )
+    }
+    stop(e)
+  })
 }
 
 # Euler rules — collapse the standard exponential forms back to sin/cos.
